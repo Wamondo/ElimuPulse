@@ -1,3 +1,4 @@
+import { uploadAttachmentToR2 } from "../services/r2StorageService";
 import { InlineSubmissionReader, ReaderAttachmentItem, StampedPin } from './InlineSubmissionReader';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
@@ -252,20 +253,8 @@ export const LearnerLearningAreasView: React.FC = () => {
         setSelfSubmitError(`"${file.name}" exceeds the 15 MB file upload limit.`);
         continue;
       }
-      const rawDataUrl: string = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Failed to read file'));
-        reader.readAsDataURL(file);
-      });
-      const finalDataUrl = isImage ? await compressImageDataUrl(rawDataUrl, 1280, 0.78) : rawDataUrl;
-      newFiles.push({
-        id: `att-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-        name: file.name,
-        mimeType: file.type || (isImage ? 'image/jpeg' : 'application/octet-stream'),
-        sizeBytes: file.size,
-        dataUrl: finalDataUrl,
-      });
+      const uploadedAtt = await uploadAttachmentToR2(file, "submissions", `att-${i}`);
+      newFiles.push(uploadedAtt);
     }
     setSelfAttachments((prev) => [...prev, ...newFiles]);
     e.target.value = '';

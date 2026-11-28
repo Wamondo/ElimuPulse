@@ -1,3 +1,4 @@
+import { fetchAttachmentBytes, resolveImageForCanvas } from "../services/r2StorageService";
 import React, { useEffect, useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import {
@@ -579,7 +580,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
 
       setIsLoading(true);
       try {
-        const bytes = dataUrlToBytes(current.dataUrl);
+        const bytes = await fetchAttachmentBytes(current.dataUrl);
 
         if (mime === 'application/pdf' || lowerName.endsWith('.pdf')) {
           const blob = new Blob([bytes], { type: 'application/pdf' });
@@ -759,8 +760,8 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
       if (parsedContent?.kind === 'image') {
         const outUrl =
           currentPins.length > 0
-            ? await buildMarkedImageDataUrl(current.dataUrl, currentPins)
-            : current.dataUrl;
+            ? await buildMarkedImageDataUrl(await resolveImageForCanvas(current.dataUrl), currentPins)
+            : await resolveImageForCanvas(current.dataUrl);
         if (mode === 'open') {
           window.open(outUrl, '_blank', 'noopener,noreferrer');
         } else {

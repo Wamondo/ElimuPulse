@@ -1,3 +1,4 @@
+import { uploadAttachmentToR2 } from "../services/r2StorageService";
 import { InlineSubmissionReader, ReaderAttachmentItem, StampedPin } from './InlineSubmissionReader';
 import { DiagramSketchModal } from './DiagramSketchModal';
 import React, { useState, useEffect } from 'react';
@@ -188,20 +189,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         setPdfExtractNotice(`"${file.name}" exceeds the 15 MB file upload limit.`);
         continue;
       }
-      const rawDataUrl: string = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Failed to read file'));
-        reader.readAsDataURL(file);
-      });
-      const finalDataUrl = isImage ? await compressImageDataUrl(rawDataUrl, 1280, 0.78) : rawDataUrl;
-      newFiles.push({
-        id: `t-att-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-        name: file.name,
-        mimeType: file.type || (isImage ? 'image/jpeg' : 'application/octet-stream'),
-        sizeBytes: file.size,
-        dataUrl: finalDataUrl,
-      });
+      const uploadedAtt = await uploadAttachmentToR2(file, "assignments", `t-att-${i}`);
+      newFiles.push(uploadedAtt);
       if (!assignTitle.trim()) {
         setAssignTitle(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim());
       }
