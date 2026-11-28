@@ -371,7 +371,7 @@ function drawRedInkMarkOnCanvas(
 ) {
   const isScore = isTotalScoreStamp(stamp);
   const isSymbol = stamp === '✓' || stamp === '✓✓' || stamp === '✗';
-  const fontSize = Math.max(64, Math.round(canvasWidth * (isScore ? 0.116 : isSymbol ? 0.036 : 0.025)));
+  const fontSize = Math.max(isScore ? 96 : 64, Math.round(canvasWidth * (isScore ? 0.145 : isSymbol ? 0.036 : 0.025)));
   ctx.save();
   ctx.font = `900 ${fontSize}px sans-serif`;
   ctx.textAlign = 'center';
@@ -742,7 +742,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
     if (currentPins.length > 0) {
       const denom = maxMarks && maxMarks > 0 ? Math.max(maxMarks, liveEarnedMarks) : Math.max(liveEarnedMarks, 1);
       const pct = Math.round((liveEarnedMarks / denom) * 100);
-      return `${pct}% (${liveEarnedMarks}/${denom})`;
+      return `${pct}%`;
     }
     return toPercentageScoreLabel(scoreLabel || "");
   }, [manualScoreOverride, currentPins.length, liveEarnedMarks, maxMarks, scoreLabel]);
@@ -856,7 +856,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
           style={{ left: `${leftPct}%`, top: `${topPct}%` }}
           className={`-translate-x-1/2 -translate-y-1/2 absolute z-10 inline-flex items-center justify-center font-black text-red-600 select-none leading-none ${
             isScore
-              ? 'text-6xl tracking-tight [text-shadow:0_0_4px_#fff,0_0_3px_#fff] -rotate-3'
+              ? 'text-6xl sm:text-7xl tracking-tight underline decoration-4 underline-offset-4 [text-shadow:0_0_5px_#fff,0_0_3px_#fff] -rotate-3'
               : `[text-shadow:0_0_3px_#fff,0_0_2px_#fff] ${isSymbol ? 'text-xl' : 'text-sm tracking-tight'}`
           } ${readOnly ? 'pointer-events-none' : 'cursor-pointer hover:scale-125 transition-transform'}`}
         >
@@ -979,7 +979,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
         const val = customScoreStamp.trim();
         if (!val) return;
         const withoutOldScore = currentPins.filter((p) => !isTotalScoreStamp(p.stamp));
-        onUpdateAnnotations(current.id, [...withoutOldScore, { stamp: val, x: 76, y: 8 }]);
+        onUpdateAnnotations(current.id, [...withoutOldScore, { stamp: val, x: 78, y: 7, pageIndex: 0 }]);
       }}
       className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer disabled:opacity-40"
     >
