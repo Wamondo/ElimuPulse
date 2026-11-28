@@ -554,18 +554,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
   maxMarks,
   readOnly = false,
 }) => {
-  const [customScoreStamp, setCustomScoreStamp] = useState<string>(() => toPercentageScoreLabel(scoreLabel || ''));
-  useEffect(() => {
-    const pins = annotationsByKey[attachments[Math.min(selectedIdx, Math.max(0, attachments.length - 1))]?.id || ""] || [];
-    const earned = pins.reduce((sum, p) => sum + getStampMarkValue(p?.stamp), 0);
-    if (pins.length > 0) {
-      const denom = maxMarks && maxMarks > 0 ? Math.max(maxMarks, earned) : Math.max(earned, 1);
-      const pct = Math.round((earned / denom) * 100);
-      setCustomScoreStamp(`${pct}% (${earned}/${denom})`);
-    } else if (scoreLabel && scoreLabel.trim()) {
-      setCustomScoreStamp(toPercentageScoreLabel(scoreLabel));
-    }
-  }, [annotationsByKey, attachments, selectedIdx, maxMarks, scoreLabel]);
+  const [manualScoreOverride, setManualScoreOverride] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [parsedContent, setParsedContent] = useState<ParsedDocContent | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -738,10 +727,25 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
     };
   }, [current]);
 
-  const currentPins = useMemo(
+    const currentPins = useMemo(
     () => (current ? annotationsByKey[current.id] || [] : []),
     [annotationsByKey, current]
   );
+
+  const liveEarnedMarks = useMemo(
+    () => currentPins.reduce((sum, p) => sum + getStampMarkValue(p?.stamp), 0),
+    [currentPins]
+  );
+
+  const customScoreStamp = useMemo(() => {
+    if (manualScoreOverride !== null) return manualScoreOverride;
+    if (currentPins.length > 0) {
+      const denom = maxMarks && maxMarks > 0 ? Math.max(maxMarks, liveEarnedMarks) : Math.max(liveEarnedMarks, 1);
+      const pct = Math.round((liveEarnedMarks / denom) * 100);
+      return `${pct}% (${liveEarnedMarks}/${denom})`;
+    }
+    return toPercentageScoreLabel(scoreLabel || "");
+  }, [manualScoreOverride, currentPins.length, liveEarnedMarks, maxMarks, scoreLabel]);
 
   if (!current) return null;
 
@@ -947,7 +951,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
       value={customScoreStamp}
       onChange={(e) => {
         const val = e.target.value;
-        setCustomScoreStamp(val);
+        setManualScoreOverride(val === "" ? null : val);
         if (val.trim()) onSelectStamp(val.trim());
       }}
       placeholder="e.g. 34%"
