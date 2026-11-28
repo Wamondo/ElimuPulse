@@ -1,4 +1,5 @@
 import { uploadAttachmentToR2 } from "../services/r2StorageService";
+import { getStampMarkValue } from "../services/assignmentService";
 import { InlineSubmissionReader, ReaderAttachmentItem, StampedPin } from './InlineSubmissionReader';
 import { DiagramSketchModal } from './DiagramSketchModal';
 import React, { useState, useEffect } from 'react';
@@ -2017,8 +2018,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                                 const k = `${item.id}:${activeSub.learnerId}:${qq.id}`;
                                                 const anns = updatedDraft[k] || activeSub.stepAnnotations?.[qq.id] || [];
                                                 anns.forEach((st) => {
-                                                  if (st?.stamp === 'M1' || st?.stamp === 'A1' || st?.stamp === '✓') stampedMarks += 1;
-                                                  if (st?.stamp === 'M2' || st?.stamp === 'A2') stampedMarks += 2;
+                                                  stampedMarks += getStampMarkValue(st?.stamp);
                                                 });
                                               });
                                               if (stampedMarks > 0) {
@@ -2099,8 +2099,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                                             const k = `${item.id}:${activeSub.learnerId}:${qq.id}`;
                                                             const anns = updatedDraft[k] || activeSub.stepAnnotations?.[qq.id] || [];
                                                             anns.forEach((stItem) => {
-                                                              if (stItem?.stamp === 'M1' || stItem?.stamp === 'A1' || stItem?.stamp === '✓') stampedMarks += 1;
-                                                              if (stItem?.stamp === 'M2' || stItem?.stamp === 'A2') stampedMarks += 2;
+                                                              stampedMarks += getStampMarkValue(stItem?.stamp);
                                                             });
                                                           });
                                                           setMarkScoreInput(`${Math.min(stampedMarks, totalMarks)}/${totalMarks}`);
@@ -2168,8 +2167,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                                                     const k = `${item.id}:${activeSub.learnerId}:${qq.id}`;
                                                                     const anns = updatedDraft[k] || activeSub.stepAnnotations?.[qq.id] || [];
                                                                     anns.forEach((stItem) => {
-                                                                      if (stItem?.stamp === 'M1' || stItem?.stamp === 'A1' || stItem?.stamp === '✓') stampedMarks += 1;
-                                                                      if (stItem?.stamp === 'M2' || stItem?.stamp === 'A2') stampedMarks += 2;
+                                                                      stampedMarks += getStampMarkValue(stItem?.stamp);
                                                                     });
                                                                   });
                                                                   setMarkScoreInput(`${Math.min(stampedMarks, totalMarks)}/${totalMarks}`);
@@ -2272,8 +2270,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                                           const k = `${item.id}:${activeSub.learnerId}:${qq.id}`;
                                                           const anns = updatedDraft[k] || activeSub.stepAnnotations?.[qq.id] || [];
                                                           anns.forEach((st) => {
-                                                            if (st?.stamp === 'M1' || st?.stamp === 'A1' || st?.stamp === '✓') stampedMarks += 1;
-                                                            if (st?.stamp === 'M2' || st?.stamp === 'A2') stampedMarks += 2;
+                                                            stampedMarks += getStampMarkValue(st?.stamp);
                                                           });
                                                         });
                                                         if (stampedMarks > 0) {
@@ -2355,16 +2352,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                                     const qk = `${item.id}:${activeSub.learnerId}:${qq.id}`;
                                                     const anns = updatedDraft[qk] || activeSub.stepAnnotations?.[qq.id] || [];
                                                     anns.forEach((stItem) => {
-                                                      if (stItem?.stamp === 'M1' || stItem?.stamp === 'A1' || stItem?.stamp === '✓') stampedMarks += 1;
-                                                      if (stItem?.stamp === 'M2' || stItem?.stamp === 'A2') stampedMarks += 2;
+                                                      stampedMarks += getStampMarkValue(stItem?.stamp);
                                                     });
                                                   });
                                                   readerItems.forEach((att) => {
                                                     const ak = `${item.id}:${activeSub.learnerId}:att_${att.id}`;
                                                     const anns = updatedDraft[ak] || activeSub.stepAnnotations?.[`att_${att.id}`] || [];
                                                     anns.forEach((stItem) => {
-                                                      if (stItem?.stamp === 'M1' || stItem?.stamp === 'A1' || stItem?.stamp === '✓') stampedMarks += 1;
-                                                      if (stItem?.stamp === 'M2' || stItem?.stamp === 'A2') stampedMarks += 2;
+                                                      stampedMarks += getStampMarkValue(stItem?.stamp);
                                                     });
                                                   });
                                                   setMarkScoreInput(`${Math.min(stampedMarks, totalMarks)}/${totalMarks}`);

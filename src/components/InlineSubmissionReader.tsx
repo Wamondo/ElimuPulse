@@ -43,12 +43,19 @@ type ParsedDocContent =
   | { kind: 'table'; sheetName: string; rows: string[][] };
 
 const STAMP_CHOICES: RedInkStamp[] = [
-  '✓', '✓✓', '✗',
+  '✓', '✓✓', '✗', '^',
   'M1', 'M2', 'M3', 'M0',
   'A1', 'A2', 'A3', 'A0',
   'B1', 'B2', 'B3', 'B0',
-  'C1', 'S1', 'P1', 'L1',
-  'CAO', 'FT', 'BOD', '^',
+  'C1', 'C2', 'C3', 'C0',
+  'S1', 'S2', 'S3', 'S0',
+  'P1', 'P2', 'P3', 'P0',
+  'L1', 'L2', 'L3', 'L0',
+  'W1', 'W2', 'W3', 'W0',
+  'E1', 'E2', 'E3', 'E0',
+  'D1', 'D2', 'D3', 'D0',
+  'I1', 'I2', 'I3', 'I0',
+  'CAO', 'FT', 'BOD', 'MR', 'NA', 'IRR',
 ];
 
 const PDFJS_CDN_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174';

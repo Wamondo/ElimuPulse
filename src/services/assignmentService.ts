@@ -19,7 +19,34 @@ export interface AssignmentQuestion {
   marks: number;
 }
 
-export type RedInkStamp = '✓' | '✓✓' | '✗' | 'M1' | 'M2' | 'M3' | 'M0' | 'A1' | 'A2' | 'A3' | 'A0' | 'B1' | 'B2' | 'B3' | 'B0' | 'C1' | 'S1' | 'P1' | 'L1' | 'CAO' | 'FT' | 'BOD' | '^';
+export type RedInkStamp =
+  | '✓' | '✓✓' | '✗'
+  | 'M1' | 'M2' | 'M3' | 'M0'
+  | 'A1' | 'A2' | 'A3' | 'A0'
+  | 'B1' | 'B2' | 'B3' | 'B0'
+  | 'C1' | 'C2' | 'C3' | 'C0'
+  | 'S1' | 'S2' | 'S3' | 'S0'
+  | 'P1' | 'P2' | 'P3' | 'P0'
+  | 'L1' | 'L2' | 'L3' | 'L0'
+  | 'W1' | 'W2' | 'W3' | 'W0'
+  | 'E1' | 'E2' | 'E3' | 'E0'
+  | 'D1' | 'D2' | 'D3' | 'D0'
+  | 'I1' | 'I2' | 'I3' | 'I0'
+  | 'CAO' | 'FT' | 'BOD' | 'MR' | 'NA' | 'IRR' | '^';
+
+export function getStampMarkValue(stamp?: string): number {
+  if (!stamp) return 0;
+  const s = stamp.trim().toUpperCase();
+  if (s === "✓") return 1;
+  if (s === "✓✓") return 2;
+  if (s === "CAO" || s === "FT" || s === "BOD") return 1;
+  if (s === "✗" || s === "^" || s === "MR" || s === "NA" || s === "IRR") return 0;
+  const numMatch = /^[A-Z]+(d+)$/.exec(s);
+  if (numMatch) {
+    return Number(numMatch[1]) || 0;
+  }
+  return 0;
+}
 
 export interface CalculationStepAnnotation {
   stamp?: RedInkStamp;
