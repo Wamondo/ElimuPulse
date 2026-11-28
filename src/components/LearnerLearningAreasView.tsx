@@ -240,6 +240,7 @@ export const LearnerLearningAreasView: React.FC = () => {
   };
 
   const handleSelfFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSelfSubmitError("Uploading file(s) to cloud storage... please wait.");
     const fileList = e.target.files;
     if (!fileList || fileList.length === 0) return;
     setSelfSubmitError(null);
@@ -257,6 +258,7 @@ export const LearnerLearningAreasView: React.FC = () => {
       newFiles.push(uploadedAtt);
     }
     setSelfAttachments((prev) => [...prev, ...newFiles]);
+    setSelfSubmitError(null);
     e.target.value = '';
   };
 
@@ -1086,7 +1088,8 @@ export const LearnerLearningAreasView: React.FC = () => {
                                         onChange={async (e) => {
                                           const fl = e.target.files;
                                           if (!fl || fl.length === 0) return;
-                                          const added: SubmissionFileAttachment[] = [];
+                                          setSubmitNotice("Uploading file(s) to cloud storage... please wait.");
+                                    const added: SubmissionFileAttachment[] = [];
                                           for (let i = 0; i < fl.length; i++) {
                                             const f = fl[i];
                                             const isImg = f.type.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|bmp|heic|heif|svg)$/i.test(f.name);
@@ -1094,20 +1097,8 @@ export const LearnerLearningAreasView: React.FC = () => {
                                               setSubmitNotice(`"${f.name}" exceeds the 15 MB upload limit.`);
                                               continue;
                                             }
-                                            const rawUrl: string = await new Promise((res, rej) => {
-                                              const r = new FileReader();
-                                              r.onload = () => res(String(r.result || ''));
-                                              r.onerror = () => rej(new Error('Read error'));
-                                              r.readAsDataURL(f);
-                                            });
-                                            const finalUrl = isImg ? await compressImageDataUrl(rawUrl, 1280, 0.78) : rawUrl;
-                                            added.push({
-                                              id: `sub-att-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-                                              name: f.name,
-                                              mimeType: f.type || (isImg ? 'image/jpeg' : 'application/octet-stream'),
-                                              sizeBytes: f.size,
-                                              dataUrl: finalUrl,
-                                            });
+                                            const uploadedAtt = await uploadAttachmentToR2(f, "submissions", `sub-att-${i}`);
+                                      added.push(uploadedAtt);
                                           }
                                           setDraftReplyAttachments((prev) => ({
                                             ...prev,
@@ -1155,9 +1146,20 @@ export const LearnerLearningAreasView: React.FC = () => {
                                         type="file"
                                         accept="image/*"
                                         className="hidden"
-                                        onChange={(e) => {
-                                          handlePaperPhotoUpload(assignment.id, '_general', e.target.files?.[0]);
+                                        onChange={async (e) => {
+                                          const photoFile = e.target.files?.[0];
                                           e.currentTarget.value = '';
+                                          if (!photoFile) return;
+                                          setSubmitNotice("Uploading camera photo to cloud storage... please wait.");
+                                          const uploadedPhoto = await uploadAttachmentToR2(photoFile, "submissions", "cam");
+                                          setDraftSketches((prev) => ({
+                                            ...prev,
+                                            [assignment.id]: {
+                                              ...(prev[assignment.id] || {}),
+                                              _general: uploadedPhoto.dataUrl,
+                                            },
+                                          }));
+                                          setSubmitNotice("Photo uploaded and ready to submit.");
                                         }}
                                       />
                                     </label>

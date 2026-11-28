@@ -178,6 +178,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [pdfExtractNotice, setPdfExtractNotice] = useState<string>('');
 
   const handleTeacherAttachFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPdfExtractNotice("Uploading file(s) to cloud storage... please wait before publishing.");
     const fileList = e.target.files;
     if (!fileList || fileList.length === 0) return;
     setPdfExtractNotice('');
@@ -196,6 +197,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       }
     }
     setAssignAttachments((prev) => [...prev, ...newFiles]);
+    setPdfExtractNotice(newFiles.length > 0 ? `Uploaded ${newFiles.length} file(s) ready to publish.` : "");
     e.target.value = '';
   };
 
