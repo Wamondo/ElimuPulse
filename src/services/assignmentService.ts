@@ -41,7 +41,7 @@ export function getStampMarkValue(stamp?: string): number {
   if (s === "✓✓") return 2;
   if (s === "CAO" || s === "FT" || s === "BOD") return 1;
   if (s === "✗" || s === "^" || s === "MR" || s === "NA" || s === "IRR") return 0;
-  const numMatch = /^[A-Z]+(d+)$/.exec(s);
+  const numMatch = /^[A-Z]+([0-9]+)$/.exec(s);
   if (numMatch) {
     return Number(numMatch[1]) || 0;
   }
