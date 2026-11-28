@@ -13,7 +13,7 @@ import {
   Trash2,
   ExternalLink,
 } from 'lucide-react';
-import type { CalculationStepAnnotation, RedInkStamp } from '../services/assignmentService';
+import { getStampMarkValue, type CalculationStepAnnotation, type RedInkStamp } from '../services/assignmentService';
 
 export interface ReaderAttachmentItem {
   id: string;
@@ -32,6 +32,7 @@ interface InlineSubmissionReaderProps {
   onSelectStamp?: (stamp: RedInkStamp | string) => void;
   onUpdateAnnotations?: (attachmentId: string, nextPins: StampedPin[]) => void;
   scoreLabel?: string;
+  maxMarks?: number;
   readOnly?: boolean;
 }
 
@@ -550,14 +551,21 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
   onSelectStamp,
   onUpdateAnnotations,
   scoreLabel = '',
+  maxMarks,
   readOnly = false,
 }) => {
   const [customScoreStamp, setCustomScoreStamp] = useState<string>(() => toPercentageScoreLabel(scoreLabel || ''));
   useEffect(() => {
-    if (scoreLabel && scoreLabel.trim()) {
+    const pins = annotationsByKey[attachments[Math.min(selectedIdx, Math.max(0, attachments.length - 1))]?.id || ""] || [];
+    const earned = pins.reduce((sum, p) => sum + getStampMarkValue(p?.stamp), 0);
+    if (pins.length > 0) {
+      const denom = maxMarks && maxMarks > 0 ? Math.max(maxMarks, earned) : Math.max(earned, 1);
+      const pct = Math.round((earned / denom) * 100);
+      setCustomScoreStamp(`${pct}% (${earned}/${denom})`);
+    } else if (scoreLabel && scoreLabel.trim()) {
       setCustomScoreStamp(toPercentageScoreLabel(scoreLabel));
     }
-  }, [scoreLabel]);
+  }, [annotationsByKey, attachments, selectedIdx, maxMarks, scoreLabel]);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [parsedContent, setParsedContent] = useState<ParsedDocContent | null>(null);
   const [isLoading, setIsLoading] = useState(false);

@@ -2338,6 +2338,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                                 attachments={readerItems}
                                                 annotationsByKey={currentReaderAnns}
                                                 activeStamp={activePaperStamp}
+                                                maxMarks={totalMarks}
                                                 scoreLabel={markScoreInput.trim() || `${activeSub.autoScore}/${totalMarks}`}
                                                 onSelectStamp={(st) => setActivePaperStamp(st)}
                                                 onUpdateAnnotations={(attId, nextPins) => {
