@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "elimupulse-45f51"
-  }
+  },
+  "targets": {
+    "elimupulse-45f51": {
+      "hosting": {
+        "main": [
+          "elimupulse"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

@@ -20,7 +20,7 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'ElimuPulse - School Management Portal',
+          name: 'ElimuPulse',
           short_name: 'ElimuPulse',
           description:
             'ElimuPulse institutional management platform: student records, parent portal, CBC grading, attendance, tuition ledgers, and automated SMS reminders.',
