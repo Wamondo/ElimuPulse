@@ -431,7 +431,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         {/* Official Institutional Seal */}
         <div className="inline-flex p-2.5 rounded-full bg-white/10 backdrop-blur-md border border-amber-300/30 shadow-2xl mb-4">
           <img
-            src="/pwa-192x192.png"
+            src="/pwa-192x192.png?v=2"
             alt="ElimuPulse Official Logo"
             className="w-20 h-20 object-contain rounded-full bg-white/95 p-0.5"
             referrerPolicy="no-referrer"

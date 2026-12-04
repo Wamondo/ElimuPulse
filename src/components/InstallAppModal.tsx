@@ -54,7 +54,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
         <div className="bg-gradient-to-r from-indigo-700 via-indigo-600 to-indigo-800 p-5 text-white flex items-start justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/pwa-192x192.png"
+              src="/pwa-192x192.png?v=2"
               alt={`ElimuPulse Logo`}
               className="w-12 h-12 rounded-xl bg-white p-1 shadow-md object-contain shrink-0"
             />
