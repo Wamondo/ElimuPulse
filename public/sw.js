@@ -1,4 +1,4 @@
-// ElimuPulse - Mwivona Comprehensive School Portal Service Worker
+// ElimuPulse PWA Service Worker
 const CACHE_NAME = 'elimupulse-cache-v1';
 const STATIC_ASSETS = [
   '/',

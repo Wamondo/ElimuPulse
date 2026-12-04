@@ -1,15 +1,19 @@
 {
   "id": "/",
-  "name": "ElimuPulse - Mwivona Comprehensive School Portal",
+  "name": "ElimuPulse",
   "short_name": "ElimuPulse",
-  "description": "ElimuPulse school management platform for Mwivona Comprehensive School: student records, parent portal, CBC grading, attendance, tuition ledgers, and automated reminders.",
+  "description": "ElimuPulse Digital Red-Ink Marking & CBC/CBE School Management Platform for Schools, Teachers, Parents, and Learners.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f8fafc",
   "theme_color": "#4f46e5",
-  "categories": ["education", "productivity", "management"],
+  "categories": [
+    "education",
+    "productivity",
+    "management"
+  ],
   "icons": [
     {
       "src": "/pwa-192x192.png",

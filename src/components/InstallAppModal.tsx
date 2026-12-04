@@ -55,7 +55,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
           <div className="flex items-center gap-3">
             <img
               src="/pwa-192x192.png"
-              alt={`${schoolProfile?.name || 'School'} Crest`}
+              alt={`ElimuPulse Logo`}
               className="w-12 h-12 rounded-xl bg-white p-1 shadow-md object-contain shrink-0"
             />
             <div>
