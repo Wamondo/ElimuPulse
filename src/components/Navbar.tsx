@@ -305,26 +305,26 @@ export const Navbar: React.FC<NavbarProps> = ({
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Top Bar 3-Zone Contract */}
-        <div className="flex items-center justify-between gap-8 h-16">
-          
-          {/* Zone 1: Single text element wordmark + School Crest & Multi-School Switcher */}
-          <div className="flex items-center gap-3 shrink-0 relative">
+        {/* Tier 1: Centered School Name & Wing + Top-Right Install & Sign Out */}
+        <div className="relative flex flex-col lg:flex-row items-center justify-center py-2.5 gap-2">
+
+          {/* Zone 1: Centered School Crest, School Name & Wing */}
+          <div className="flex items-center justify-center gap-2.5 relative lg:px-56">
             <img
               src={resolveComprehensiveSeal(schoolProfile, crestImage)}
               alt={`${schoolProfile?.name || 'School'} Official Seal`}
-              className="w-10 h-10 object-contain rounded-full border border-amber-200/70 bg-white shadow-2xs"
+              className="w-10 h-10 object-contain rounded-full border border-amber-200/70 bg-white shadow-2xs shrink-0"
               referrerPolicy="no-referrer"
             />
-            <div className="relative">
+            <div className="relative flex flex-col items-center text-center">
               {(isOwner) ? (
                 <button
                   onClick={() => setShowSchoolSwitcher(!showSchoolSwitcher)}
-                  className="text-left cursor-pointer hover:opacity-90 transition-opacity flex items-center gap-1.5 group"
+                  className="text-center cursor-pointer hover:opacity-90 transition-opacity flex flex-col items-center group"
                   title="App Owner: Click to view registered schools, switch institution, or manage locks"
                 >
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex flex-col items-center">
+                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
                       <span className="font-black text-base tracking-tight text-indigo-700 leading-tight">
                         ElimuPulse
                       </span>
@@ -334,7 +334,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </span>
                       <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${showSchoolSwitcher ? 'rotate-180' : ''}`} />
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium flex-wrap">
+                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 font-medium flex-wrap mt-0.5">
                       <span className="text-emerald-700 font-semibold">{schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}</span>
                       <span className="text-slate-300">·</span>
                       <span className="text-indigo-700 font-semibold">{schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}</span>
@@ -354,9 +354,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                 </button>
               ) : (
-                <div className="text-left flex items-center gap-1.5">
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="text-center flex flex-col items-center">
+                  <div className="flex flex-col items-center">
+                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
                       {currentUser?.role !== 'teacher' && (
                         <>
                           <span className="font-black text-base tracking-tight text-indigo-700 leading-tight">
@@ -369,7 +369,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         {schoolProfile?.name || 'Comprehensive School'}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium flex-wrap">
+                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 font-medium flex-wrap mt-0.5">
                       {currentUser?.role === 'teacher' ? (
                         resolvedTeacherWing === 'Primary' ? (
                           <span className="text-emerald-700 font-semibold">
@@ -533,28 +533,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* Zone 2: Navigation Links (single-line, clean hover underline) */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600 overflow-x-auto py-1">
-            {navLinks.map((link) => {
-              const isActive = activeTab === link.id;
-              return (
-                <button
-                  key={link.id}
-                  onClick={() => setActiveTab(link.id)}
-                  className={`whitespace-nowrap transition-colors pb-0.5 cursor-pointer ${
-                    isActive
-                      ? 'text-indigo-600 font-semibold border-b-2 border-indigo-600'
-                      : 'hover:text-slate-900'
-                  }`}
-                >
-                  {link.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Primary Action & Active Role Switcher */}
-          <div className="flex items-center gap-2.5 overflow-x-auto max-w-full min-w-0 whitespace-nowrap py-0.5">
+          {/* Zone 3: Top-Right Install App & Sign Out Controls */}
+          <div className="lg:absolute lg:right-0 lg:top-1/2 lg:-translate-y-1/2 flex items-center justify-center gap-2.5 overflow-x-auto max-w-full min-w-0 whitespace-nowrap py-0.5">
             {/* Quick School Register & Lock Buttons for Owner */}
             {isOwnerAccountActive && (
               <div className="hidden sm:flex items-center gap-1.5">
@@ -736,25 +716,25 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Mobile Navigation Row */}
-        <div className="lg:hidden flex items-center gap-3 overflow-x-auto py-2.5 border-t border-slate-100 text-xs">
+        {/* Tier 2: Centered Navigation Links directly below the School Wing */}
+        <nav className="flex items-center justify-start sm:justify-center gap-4 sm:gap-6 overflow-x-auto py-2 border-t border-slate-100 text-xs sm:text-sm font-medium text-slate-600">
           {navLinks.map((link) => {
             const isActive = activeTab === link.id;
             return (
               <button
                 key={link.id}
                 onClick={() => setActiveTab(link.id)}
-                className={`whitespace-nowrap px-2.5 py-1 rounded transition-colors ${
+                className={`whitespace-nowrap px-2 py-1 rounded-md transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-indigo-600 text-white font-medium'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'text-indigo-700 font-bold bg-indigo-50/80 border-b-2 border-indigo-600'
+                    : 'hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 {link.label}
               </button>
             );
           })}
-        </div>
+        </nav>
       </div>
 
       {/* New School Registration Modal (Owner Only) */}
