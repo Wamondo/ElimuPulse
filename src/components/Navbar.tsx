@@ -360,7 +360,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <img
               src={resolveComprehensiveSeal(schoolProfile, crestImage)}
               alt={`${schoolProfile?.name || 'School'} Official Seal`}
-              className="w-10 h-10 object-contain rounded-full border border-amber-200/70 bg-white shadow-2xs shrink-0"
+              className="w-12 h-12 object-contain rounded-full border border-amber-200/70 bg-white shadow-2xs shrink-0"
               referrerPolicy="no-referrer"
             />
             <div className="relative flex flex-col items-center text-center">
@@ -376,12 +376,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                         ElimuPulse
                       </span>
                       <span className="text-slate-300">·</span>
-                      <span className="font-extrabold text-sm tracking-tight text-slate-900 leading-tight truncate max-w-[170px] sm:max-w-none">
+                      <span className="font-black text-lg sm:text-xl tracking-tight text-slate-900 leading-tight truncate max-w-[230px] sm:max-w-none">
                         {schoolProfile?.name || 'Comprehensive School'}
                       </span>
                       <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${showSchoolSwitcher ? 'rotate-180' : ''}`} />
                     </div>
-                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 font-medium flex-wrap mt-0.5">
+                    <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm text-slate-600 font-bold flex-wrap mt-0.5">
                       <span className="text-emerald-700 font-semibold">{schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}</span>
                       <span className="text-slate-300">·</span>
                       <span className="text-indigo-700 font-semibold">{schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}</span>
@@ -412,11 +412,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <span className="text-slate-300">·</span>
                         </>
                       )}
-                      <span className="font-extrabold text-sm tracking-tight text-slate-900 leading-tight truncate max-w-[210px] sm:max-w-none">
+                      <span className="font-black text-lg sm:text-xl tracking-tight text-slate-900 leading-tight truncate max-w-[260px] sm:max-w-none">
                         {schoolProfile?.name || 'Comprehensive School'}
                       </span>
                     </div>
-                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 font-medium flex-wrap mt-0.5">
+                    <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm text-slate-600 font-bold flex-wrap mt-0.5">
                       {currentUser?.role === 'teacher' ? (
                         resolvedTeacherWing === 'Primary' ? (
                           <span className="text-emerald-700 font-semibold">
