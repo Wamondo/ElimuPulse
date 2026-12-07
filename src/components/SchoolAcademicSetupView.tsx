@@ -237,6 +237,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
     assignedGrade: 'Grade 7A',
     registeredSubjects: ['Mathematics & Algebra'],
     department: 'Mathematics & STEM',
+    wing: 'Junior',
   });
   const [teacherError, setTeacherError] = useState<string | null>(null);
 
@@ -313,6 +314,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
       assignedGrade: t.assignedGrade,
       registeredSubjects: t.registeredSubjects,
       department: t.department,
+      wing: t.wing || (/grade\s*[1-6]\b/i.test(t.assignedGrade || '') ? 'Primary' : 'Junior'),
     });
     setTeacherError(null);
     setIsTeacherModalOpen(true);
@@ -1847,6 +1849,19 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   onChange={(e) => setTeacherForm({ ...teacherForm, email: e.target.value })}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
                 />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Registered School Wing *</label>
+                <select
+                  value={teacherForm.wing || 'Junior'}
+                  onChange={(e) => setTeacherForm({ ...teacherForm, wing: e.target.value as 'Primary' | 'Junior' | 'Both' })}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-medium"
+                >
+                  <option value="Primary">{schoolForm.primaryWingName || 'Primary School'} (Grades 1–6)</option>
+                  <option value="Junior">{schoolForm.juniorWingName || 'Junior School'} (Grades 7–9)</option>
+                  <option value="Both">Both Wings (Primary &amp; Junior)</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

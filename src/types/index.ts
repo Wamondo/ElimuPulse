@@ -41,6 +41,7 @@ export interface TeacherRecord {
   registeredSubjects: string[];
   subjectGrades?: Record<string, string[]>; // Specific grades taught per registered learning area
   department: string;
+  wing?: 'Primary' | 'Junior' | 'Both';
   schoolId?: string;
 }
 

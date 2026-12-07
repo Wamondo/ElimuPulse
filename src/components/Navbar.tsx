@@ -78,6 +78,65 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [schoolToDelete, setSchoolToDelete] = useState<SchoolProfile | null>(null);
 
+  const resolvedTeacherWing = React.useMemo((): 'Primary' | 'Junior' | 'Both' => {
+    if (!currentUser || currentUser.role !== 'teacher') return 'Both';
+    const matchedTeacher = teachers.find((t) => {
+      const cleanTPhone = (t.phone || '').replace(/[^0-9]/g, '');
+      const cleanUPhone = (currentUser.phone || '').replace(/[^0-9]/g, '');
+      const tEmail = (t.email || '').trim().toLowerCase();
+      const uEmail = (currentUser.email || '').trim().toLowerCase();
+      return (
+        t.id === currentUser.id ||
+        ('teacher-' + t.id) === currentUser.id ||
+        (cleanTPhone && cleanUPhone && cleanTPhone.slice(-9) === cleanUPhone.slice(-9)) ||
+        (tEmail && uEmail && tEmail === uEmail) ||
+        (t.name && currentUser.name && t.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+      );
+    });
+
+    if (matchedTeacher?.wing === 'Primary' || matchedTeacher?.wing === 'Junior' || matchedTeacher?.wing === 'Both') {
+      return matchedTeacher.wing;
+    }
+
+    const gradeTokens: string[] = [];
+    if (matchedTeacher?.assignedGrade) gradeTokens.push(matchedTeacher.assignedGrade);
+    if (currentUser.teacherGrade) gradeTokens.push(currentUser.teacherGrade);
+    if (matchedTeacher?.subjectGrades) {
+      Object.values(matchedTeacher.subjectGrades).forEach((arr) => {
+        if (Array.isArray(arr)) gradeTokens.push(...arr);
+      });
+    }
+    grades.forEach((g) => {
+      if (matchedTeacher && g.classTeacherId === matchedTeacher.id) gradeTokens.push(g.name);
+    });
+
+    let hasPrimary = false;
+    let hasJunior = false;
+    for (const token of gradeTokens) {
+      const m = String(token).match(/grade\s*(\d+)/i);
+      if (m) {
+        const lvl = parseInt(m[1], 10);
+        if (lvl >= 1 && lvl <= 6) hasPrimary = true;
+        if (lvl >= 7 && lvl <= 9) hasJunior = true;
+      } else if (/junior|jss|kjsea/i.test(token)) {
+        hasJunior = true;
+      } else if (/primary|kpsea|pp1|pp2/i.test(token)) {
+        hasPrimary = true;
+      }
+    }
+
+    const deptText = `${matchedTeacher?.department || ''} ${currentUser.department || ''}`;
+    if (!hasPrimary && !hasJunior) {
+      if (/junior|jss/i.test(deptText)) hasJunior = true;
+      else if (/primary/i.test(deptText)) hasPrimary = true;
+    }
+
+    if (hasPrimary && hasJunior) return 'Both';
+    if (hasJunior) return 'Junior';
+    if (hasPrimary) return 'Primary';
+    return 'Junior';
+  }, [currentUser, teachers, grades]);
+
   // Dynamic Navigation Links based on logged-in role
   const getNavLinks = () => {
     if (currentUser?.role === 'parent') {
@@ -275,9 +334,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </span>
                       <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${showSchoolSwitcher ? 'rotate-180' : ''}`} />
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium">
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium flex-wrap">
                       <span className="text-emerald-700 font-semibold">{schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}</span>
-                      <span>&</span>
+                      <span className="text-slate-300">·</span>
                       <span className="text-indigo-700 font-semibold">{schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}</span>
                       <span className="text-slate-300">·</span>
                       {schoolProfile?.isLocked ? (
@@ -310,10 +369,34 @@ export const Navbar: React.FC<NavbarProps> = ({
                         {schoolProfile?.name || 'Comprehensive School'}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium">
-                      <span className="text-emerald-700 font-semibold">{schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}</span>
-                      <span>&</span>
-                      <span className="text-indigo-700 font-semibold">{schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}</span>
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium flex-wrap">
+                      {currentUser?.role === 'teacher' ? (
+                        resolvedTeacherWing === 'Primary' ? (
+                          <span className="text-emerald-700 font-semibold">
+                            {schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary School`}
+                          </span>
+                        ) : resolvedTeacherWing === 'Junior' ? (
+                          <span className="text-indigo-700 font-semibold">
+                            {schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior School`}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-emerald-700 font-semibold">
+                              {schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary School`}
+                            </span>
+                            <span className="text-slate-300">·</span>
+                            <span className="text-indigo-700 font-semibold">
+                              {schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior School`}
+                            </span>
+                          </>
+                        )
+                      ) : (
+                        <>
+                          <span className="text-emerald-700 font-semibold">{schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}</span>
+                          <span className="text-slate-300">·</span>
+                          <span className="text-indigo-700 font-semibold">{schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}</span>
+                        </>
+                      )}
                       {currentUser?.role !== 'teacher' && (
                         <>
                           <span className="text-slate-300">·</span>
