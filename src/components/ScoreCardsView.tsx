@@ -761,6 +761,7 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
   return (
     <div className="space-y-6">
       {/* Top View Mode Navigation Tabs */}
+      {!isPureSubjectTeacher && (
       <div className="bg-white rounded-xl p-2 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {canAccessBroadsheet && (
@@ -813,6 +814,7 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
         </div>
       </div>
 
+      )}
       {viewMode === 'broadsheet' && canAccessBroadsheet && (
         <GradeBroadsheetView
           onViewLearnerReportCard={(learnerId) => {

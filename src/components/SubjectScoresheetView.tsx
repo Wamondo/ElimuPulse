@@ -856,19 +856,6 @@ export const SubjectScoresheetView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Role Notice Banner for Subject Teacher Scoping */}
-      {isSubjectTeacherOnly && (
-        <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl flex items-start gap-3 text-xs text-indigo-900">
-          <BookOpen className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <p className="font-bold">Subject Teacher Scoping Enforced</p>
-            <p className="text-indigo-800 text-[11px] leading-relaxed">
-              You are signed in as a designated Subject Teacher ({evaluatorName}). Under Kenyan CBC school governance, your access is scoped to enter and evaluate assessments for your assigned subject(s): <strong>{authorizedSubjects.map((s) => s.name).join(', ')}</strong>. Multi-subject grade broadsheets are reserved for Class Teachers, Academic Coordinator / Exam Council, Senior Teachers, Deputy HOI, and HOI.
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* Top Header Card */}
       <div className="bg-white rounded-xl p-6 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
