@@ -57,6 +57,7 @@ export const AttendanceRegisterView: React.FC<AttendanceRegisterViewProps> = ({
     recordSingleAttendance,
     batchMarkClassAttendance,
     currentUser,
+    schoolProfile,
     grades: configuredGrades,
   } = useApp();
 
@@ -97,7 +98,14 @@ export const AttendanceRegisterView: React.FC<AttendanceRegisterViewProps> = ({
     isParent ? 'student' : 'daily'
   );
 
-  const [selectedDate, setSelectedDate] = useState('2026-06-26');
+  const termCal = schoolProfile?.termCalendar;
+  const [selectedDate, setSelectedDate] = useState(() => {
+    if (termCal?.status === 'interrupted' && termCal.attendanceRecordedUpToDate) {
+      return termCal.attendanceRecordedUpToDate;
+    }
+    return termCal?.startDate || new Date().toISOString().slice(0, 10);
+  });
+  const isCalendarInterrupted = termCal?.status === 'interrupted';
   const [selectedGrade, setSelectedGrade] = useState(defaultGrade);
   const [selectedStudentId, setSelectedStudentId] = useState(defaultStudentId);
   const [sessionFilter, setSessionFilter] = useState<'both' | 'morning' | 'afternoon'>('both');
@@ -138,7 +146,7 @@ export const AttendanceRegisterView: React.FC<AttendanceRegisterViewProps> = ({
     status: AttendanceStatus,
     reason?: string
   ) => {
-    if (!canMarkAttendance) return;
+    if (!canMarkAttendance || isCalendarInterrupted) return;
     recordSingleAttendance({
       learnerId,
       date: selectedDate,
@@ -150,7 +158,7 @@ export const AttendanceRegisterView: React.FC<AttendanceRegisterViewProps> = ({
 
   // Quick Action: Mark All for selected session or both (Class Teacher / Owner / Admin only)
   const handleBatchMark = (status: AttendanceStatus, session: 'morning' | 'afternoon' | 'both') => {
-    if (!canMarkAttendance) return;
+    if (!canMarkAttendance || isCalendarInterrupted) return;
     batchMarkClassAttendance(selectedDate, selectedGrade, status, session);
     const sessText = session === 'both' ? 'Both Morning & Afternoon (2 Sessions)' : `${session} Session`;
     setActionSuccessNotice(`Marked all ${classLearners.length} learners as ${status.toUpperCase()} for ${sessText}.`);

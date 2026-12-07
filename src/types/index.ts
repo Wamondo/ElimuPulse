@@ -272,6 +272,34 @@ export interface DigitalSignatureRecord {
   verificationCode: string;
 }
 
+export interface AcademicCalendarSegment {
+  id: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  status: 'active' | 'interrupted' | 'completed';
+  interruptionReason?: string;
+}
+
+export interface AcademicTermCalendar {
+  academicYear: string;
+  termNumber: 'Term 1' | 'Term 2' | 'Term 3';
+  termLabel: string; // e.g. "Term 1 - 2026"
+  startDate: string;
+  endDate: string;
+  marksDeadline?: string;
+  requiredDeliverables: string[];
+  isDateLocked: boolean;
+  startedAt?: string;
+  status: 'not_started' | 'active' | 'interrupted' | 'completed';
+  interruptedDate?: string;
+  interruptionReason?: string;
+  attendanceRecordedUpToDate?: string;
+  attendanceSnapshotRecordsCount?: number;
+  attendanceSnapshotPresentRate?: number;
+  segments: AcademicCalendarSegment[];
+}
+
 export interface SchoolProfile {
   id: string;
   name: string; // e.g. Mwivona Comprehensive School
@@ -292,6 +320,7 @@ export interface SchoolProfile {
   mpesaAccountName: string;
   academicYear: string;
   currentTerm: string;
+  termCalendar?: AcademicTermCalendar;
   signatures?: Record<string, DigitalSignatureRecord>;
   isLocked?: boolean; // Whether the school is locked (faculty & admin login suspended)
   lockedAt?: string; // Timestamp when locked

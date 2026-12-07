@@ -86,7 +86,12 @@ export const SubjectScoresheetView: React.FC = () => {
   }, [currentUser, availableGrades]);
 
   const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade);
-  const [selectedTerm, setSelectedTerm] = useState<string>('Term 1 - 2026');
+  const activeCal = schoolProfile?.termCalendar;
+  const activeTermDefault = activeCal?.termLabel || schoolProfile?.currentTerm || 'Term 1 - 2026';
+  const [selectedTerm, setSelectedTerm] = useState<string>(activeTermDefault);
+  useEffect(() => {
+    if (activeTermDefault) setSelectedTerm(activeTermDefault);
+  }, [activeTermDefault]);
   const [activeTab, setActiveTab] = useState<'roster' | 'summary' | 'honours' | 'all'>('roster');
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
@@ -1066,9 +1071,9 @@ export const SubjectScoresheetView: React.FC = () => {
               onChange={(e) => setSelectedTerm(e.target.value)}
               className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-semibold text-slate-800 focus:outline-indigo-500 cursor-pointer"
             >
-              <option value="Term 1 - 2026">Term 1 - 2026</option>
-              <option value="Term 2 - 2026">Term 2 - 2026</option>
-              <option value="Term 3 - 2026">Term 3 - 2026</option>
+              {Array.from(new Set([activeTermDefault, `Term 1 - ${schoolProfile?.academicYear || '2026'}`, `Term 2 - ${schoolProfile?.academicYear || '2026'}`, `Term 3 - ${schoolProfile?.academicYear || '2026'}`])).map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -1078,6 +1083,25 @@ export const SubjectScoresheetView: React.FC = () => {
           <span>Learners Registered in Roster</span>
         </div>
       </div>
+
+      {activeCal && (
+        <div className="p-3.5 rounded-xl bg-indigo-50/80 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-indigo-950">
+          <div>
+            <span className="font-bold">HOI Active Term Requirements ({activeCal.termLabel}):</span>{' '}
+            <span>
+              Runs <strong>{activeCal.startDate}</strong> to <strong>{activeCal.endDate}</strong>
+              {activeCal.marksDeadline ? ` · Marks Deadline: ${activeCal.marksDeadline}` : ''}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(activeCal.requiredDeliverables || []).map((reqItem) => (
+              <span key={reqItem} className="px-2 py-0.5 rounded bg-white border border-indigo-200 font-bold text-[11px] text-indigo-800">
+                Required: {reqItem}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Test Configuration Bar: Test names filled by Class Teacher, Max Marks filled by Subject Teacher */}
       <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-3">

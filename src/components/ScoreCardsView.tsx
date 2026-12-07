@@ -104,7 +104,11 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
   });
 
   const [selectedLearnerId, setSelectedLearnerId] = useState(defaultLearnerId);
-  const [selectedTerm, setSelectedTerm] = useState('Term 1 - 2026');
+  const activeTermDefault = schoolProfile?.termCalendar?.termLabel || schoolProfile?.currentTerm || 'Term 1 - 2026';
+  const [selectedTerm, setSelectedTerm] = useState(activeTermDefault);
+  React.useEffect(() => {
+    if (activeTermDefault) setSelectedTerm(activeTermDefault);
+  }, [activeTermDefault]);
   const [isEditing, setIsEditing] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [showGradingScaleModal, setShowGradingScaleModal] = useState(false);
@@ -1012,7 +1016,7 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
 
           {/* Term Selector */}
           <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start sm:self-auto">
-            {['Term 1 - 2026', 'Term 2 - 2026', 'Term 3 - 2026'].map((term) => (
+            {Array.from(new Set([activeTermDefault, `Term 1 - ${schoolProfile?.academicYear || '2026'}`, `Term 2 - ${schoolProfile?.academicYear || '2026'}`, `Term 3 - ${schoolProfile?.academicYear || '2026'}`])).map((term) => (
               <button
                 key={term}
                 onClick={() => setSelectedTerm(term)}

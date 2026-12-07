@@ -64,7 +64,8 @@ export const TuitionFeesView: React.FC<TuitionFeesViewProps> = ({
   // SMS Gateway Settings modal state
   const [isSmsGatewayModalOpen, setIsSmsGatewayModalOpen] = useState(false);
 
-  const terms = ['Term 1 - 2026', 'Term 2 - 2026', 'Term 3 - 2026'];
+  const yr = schoolProfile?.academicYear || '2026';
+  const terms = Array.from(new Set([schoolProfile?.termCalendar?.termLabel || schoolProfile?.currentTerm || `Term 1 - ${yr}`, `Term 1 - ${yr}`, `Term 2 - ${yr}`, `Term 3 - ${yr}`]));
 
   // Current term fee structures
   const currentStructures = feeStructures.filter((fs) => fs.term === selectedTerm);

@@ -98,7 +98,11 @@ export const GradeBroadsheetView: React.FC<GradeBroadsheetViewProps> = ({
   }, [currentUser, availableGrades]);
 
   const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade);
-  const [selectedTerm, setSelectedTerm] = useState<string>('Term 1 - 2026');
+  const activeTermDefault = schoolProfile?.termCalendar?.termLabel || schoolProfile?.currentTerm || 'Term 1 - 2026';
+  const [selectedTerm, setSelectedTerm] = useState<string>(activeTermDefault);
+  useEffect(() => {
+    if (activeTermDefault) setSelectedTerm(activeTermDefault);
+  }, [activeTermDefault]);
   const [activeSubView, setActiveSubView] = useState<'roster' | 'workflow' | 'summary' | 'honours' | 'all'>('roster');
   const [contactTarget, setContactTarget] = useState<{
     learner: LearnerRecord;
@@ -906,9 +910,9 @@ export const GradeBroadsheetView: React.FC<GradeBroadsheetViewProps> = ({
               onChange={(e) => setSelectedTerm(e.target.value)}
               className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-semibold text-slate-800 focus:outline-indigo-500 cursor-pointer"
             >
-              <option value="Term 1 - 2026">Term 1 - 2026</option>
-              <option value="Term 2 - 2026">Term 2 - 2026</option>
-              <option value="Term 3 - 2026">Term 3 - 2026</option>
+              {Array.from(new Set([activeTermDefault, `Term 1 - ${schoolProfile?.academicYear || '2026'}`, `Term 2 - ${schoolProfile?.academicYear || '2026'}`, `Term 3 - ${schoolProfile?.academicYear || '2026'}`])).map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
             </select>
           </div>
         </div>
