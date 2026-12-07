@@ -137,6 +137,53 @@ export const Navbar: React.FC<NavbarProps> = ({
     return 'Junior';
   }, [currentUser, teachers, grades]);
 
+  const resolvedDeptAndDesignation = React.useMemo(() => {
+    if (!currentUser) return null;
+    if (currentUser.role === 'teacher') {
+      const matchedRegTeacher = (teachers || []).find(
+        (t) =>
+          (currentUser.teacherId && t.id === currentUser.teacherId) ||
+          (currentUser.id && (t.id === currentUser.id || ('teacher-' + t.id) === currentUser.id)) ||
+          (currentUser.email && t.email && t.email.toLowerCase() === currentUser.email.toLowerCase()) ||
+          (currentUser.phone && t.phone && t.phone.replace(/[^0-9]/g, '').slice(-9) === currentUser.phone.replace(/[^0-9]/g, '').slice(-9)) ||
+          (currentUser.name && t.name && t.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+      );
+      const dept =
+        matchedRegTeacher?.department ||
+        currentUser.department ||
+        (matchedRegTeacher?.registeredSubjects && matchedRegTeacher.registeredSubjects[0]) ||
+        (currentUser.registeredSubjects && currentUser.registeredSubjects[0]) ||
+        'Teaching Staff';
+      const isClassTeacher =
+        matchedRegTeacher?.teacherType === 'class_teacher' ||
+        currentUser.teacherType === 'class_teacher';
+      const assignedGrade = matchedRegTeacher?.assignedGrade || currentUser.teacherGrade || '';
+      const designation = isClassTeacher
+        ? `Class Teacher${assignedGrade ? ` · ${assignedGrade}` : ''}`
+        : 'Subject Teacher';
+      return { department: dept, designation };
+    }
+    if (currentUser.isOwner) {
+      return {
+        department: currentUser.department || 'Executive & Institutional Governance',
+        designation: getOwnerDesignationLabel(currentUser),
+      };
+    }
+    if (currentUser.role === 'admin') {
+      return {
+        department: currentUser.department || 'School Administration',
+        designation: 'HOI (Principal)',
+      };
+    }
+    if (currentUser.role === 'bursar') {
+      return {
+        department: 'Finance & Accounts',
+        designation: 'Bursar / Finance Officer',
+      };
+    }
+    return null;
+  }, [currentUser, teachers, ownerRegisteredGrade]);
+
   // Dynamic Navigation Links based on logged-in role
   const getNavLinks = () => {
     if (currentUser?.role === 'parent') {
@@ -715,6 +762,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Tier 2: Centered Department & Designation directly below School Name & Wing */}
+        {resolvedDeptAndDesignation && (
+          <div className="flex items-center justify-center gap-2 flex-wrap py-1.5 border-t border-slate-100/80 text-xs">
+            <span className="font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200/80">
+              Department: {resolvedDeptAndDesignation.department}
+            </span>
+            <span className="text-slate-300">·</span>
+            <span className="font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/80">
+              {resolvedDeptAndDesignation.designation}
+            </span>
+          </div>
+        )}
 
         {/* Tier 2: Centered Navigation Links directly below the School Wing */}
         <nav className="flex items-center justify-start sm:justify-center gap-4 sm:gap-6 overflow-x-auto py-2 border-t border-slate-100 text-xs sm:text-sm font-medium text-slate-600">
