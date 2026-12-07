@@ -289,7 +289,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     },
   ];
 
-  const getOwnerDesignationLabel = (user: UserSession) => {
+  function getOwnerDesignationLabel(user: UserSession): string {
     switch (user.ownerDesignation) {
       case 'hoi':
         return 'HOI (Principal)';
