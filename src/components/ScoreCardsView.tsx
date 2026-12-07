@@ -96,6 +96,7 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
   const canAccessBroadsheet = !isPureSubjectTeacher && currentUser?.role !== 'parent';
 
   const [viewMode, setViewMode] = useState<'broadsheet' | 'subject_scoresheet' | 'report_card'>(() => {
+    if (isPureSubjectTeacher) return 'subject_scoresheet';
     if (initialLearnerId) return 'report_card';
     if (currentUser?.role === 'parent') return 'report_card';
     if (isPureSubjectTeacher) return 'subject_scoresheet';
@@ -776,16 +777,6 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
             </button>
           )}
 
-          {isPureSubjectTeacher && (
-            <div
-              title="Restricted: Multi-subject broadsheets are reserved for Class Teachers, Exam Council, Senior Teachers, Deputy HOI & HOI."
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 bg-slate-50 border border-slate-200 cursor-not-allowed"
-            >
-              <Lock className="w-3.5 h-3.5 text-slate-400" />
-              <span>Grade Broadsheet (Restricted)</span>
-            </div>
-          )}
-
           {currentUser?.role !== 'parent' && (
             <button
               onClick={() => setViewMode('subject_scoresheet')}
@@ -800,17 +791,19 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
             </button>
           )}
 
-          <button
-            onClick={() => setViewMode('report_card')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              viewMode === 'report_card'
-                ? 'bg-indigo-700 text-white shadow-xs'
-                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            <GraduationCap className="w-4 h-4" />
-            <span>Learner Report Card</span>
-          </button>
+          {!isPureSubjectTeacher && (
+            <button
+              onClick={() => setViewMode('report_card')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                viewMode === 'report_card'
+                  ? 'bg-indigo-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <GraduationCap className="w-4 h-4" />
+              <span>Learner Report Card</span>
+            </button>
+          )}
         </div>
 
         {/* Status Pill */}
@@ -833,7 +826,7 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
         <SubjectScoresheetView />
       )}
 
-      {viewMode === 'report_card' && (
+      {viewMode === 'report_card' && !isPureSubjectTeacher && (
         <>
           {/* Top Banner */}
       <div className="bg-white rounded-xl p-6 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
