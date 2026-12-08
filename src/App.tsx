@@ -1,6 +1,9 @@
-import { StaffApprovalsModal } from './components/StaffApprovalsModal';
-import React, { useState } from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import {
+  StaffApprovalsModal } from './components/StaffApprovalsModal';
+import React,
+  { useState } from 'react';
+import { AppProvider,
+  useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
 import { DashboardView } from './components/DashboardView';
 import { LearnersAndParentsView } from './components/LearnersAndParentsView';
@@ -12,13 +15,31 @@ import { MonthlyReportsView } from './components/MonthlyReportsView';
 import { SchoolAcademicSetupView } from './components/SchoolAcademicSetupView';
 import { RecordPaymentModal } from './components/RecordPaymentModal';
 import { EnrollLearnerModal } from './components/EnrollLearnerModal';
-import { SecurityModal, AuditLogModal } from './components/SecurityModals';
+import { SecurityModal,
+  AuditLogModal } from './components/SecurityModals';
 import { OfficialProductionCenterModal } from './components/OfficialProductionCenterModal';
 import { LoginScreen } from './components/LoginScreen';
 import { LearnerLearningAreasView } from './components/LearnerLearningAreasView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { ShieldCheck, Lock, User, RefreshCw, KeyRound, LogOut, Database, Sparkles } from 'lucide-react';
+import { ShieldCheck,
+  Lock,
+  User,
+  RefreshCw,
+  KeyRound,
+  LogOut,
+  Database,
+  Sparkles,
+  ArrowLeft,
+  LayoutGrid,
+  Building2,
+  Users,
+  Wallet,
+  Bell,
+  FileSpreadsheet,
+  CalendarCheck,
+  BarChart3,
+} from 'lucide-react';
 
 const MainLayout: React.FC = () => {
   const {
@@ -45,7 +66,7 @@ const MainLayout: React.FC = () => {
     isOwner && (!currentUser?.ownerDesignation || currentUser?.ownerDesignation === 'owner')
   );
 
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [activeTab, setActiveTab] = useState<string>('menu');
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
   const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
@@ -209,43 +230,162 @@ const MainLayout: React.FC = () => {
 
       {/* Main Content Viewport */}
       <main className="flex-1 min-w-0 max-w-7xl w-full mx-auto overflow-x-hidden px-4 sm:px-6 lg:px-8 py-6">
-        {activeTab === 'dashboard' && (
-          <DashboardView
-            onNavigateTab={setActiveTab}
-            onOpenRecordPayment={() => handleOpenRecordPayment()}
-            onOpenAddLearner={() => setIsEnrollModalOpen(true)}
-          />
+        {activeTab === 'menu' ? (
+          <div className="space-y-6 animate-in fade-in">
+            {/* Centered Welcoming Message directly below School & App Owner Pill */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs px-6 py-6 text-center max-w-3xl mx-auto">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-600 mb-1">
+                {schoolProfile?.termCalendar?.termLabel || schoolProfile?.currentTerm || 'Academic Term'} · {schoolProfile?.name || 'Comprehensive School'}
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Welcome, {currentUser?.name || 'Administrator'}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1.5">
+                Select a module button below to open and manage its details.
+              </p>
+            </div>
+
+            {/* Clean Module Buttons Grid */}
+            {(() => {
+              const modules =
+                currentUser?.role === 'parent'
+                  ? [
+                      { id: 'dashboard', label: 'Learner Dashboard', desc: 'Overview of learner progress, announcements & school status', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'scorecards', label: 'Learner Score Card', desc: 'View CBC formative assessment results & term report cards', icon: FileSpreadsheet, color: 'emerald' },
+                      { id: 'attendance', label: 'Attendance', desc: 'Daily school roll call & term attendance summary', icon: CalendarCheck, color: 'sky' },
+                      { id: 'fees', label: 'Tuition & Receipts', desc: 'Fee balances, payment statements & M-Pesa receipts', icon: Wallet, color: 'amber' },
+                    ]
+                  : currentUser?.role === 'teacher'
+                  ? currentUser?.teacherType === 'class_teacher'
+                    ? [
+                        { id: 'dashboard', label: `Dashboard (${currentUser?.teacherGrade || 'Class'})`, desc: 'Class overview, daily tasks & teaching schedule', icon: LayoutGrid, color: 'indigo' },
+                        { id: 'learners', label: `Class Learners (${currentUser?.teacherGrade || 'Class'})`, desc: 'Manage learner profiles, admission numbers & parent contacts', icon: Users, color: 'sky' },
+                        { id: 'attendance', label: `Roll Call (${currentUser?.teacherGrade || 'Class'})`, desc: 'Mark daily learner attendance & view term register', icon: CalendarCheck, color: 'emerald' },
+                        { id: 'scorecards', label: 'Class Broadsheet & Scores', desc: 'Enter subject marks, generate class broadsheets & report cards', icon: FileSpreadsheet, color: 'violet' },
+                        { id: 'fees', label: 'Class Fees Standing', desc: 'Check learner fee balances & payment clearance', icon: Wallet, color: 'amber' },
+                      ]
+                    : [
+                        { id: 'dashboard', label: 'Teacher Dashboard', desc: 'Overview of assigned learning areas & school updates', icon: LayoutGrid, color: 'indigo' },
+                        { id: 'scorecards', label: 'Subject Scoresheet', desc: 'Enter assessment scores & CBC competency rubrics', icon: FileSpreadsheet, color: 'emerald' },
+                        { id: 'learners', label: 'Enrolled Learners', desc: 'View learners across your assigned grades', icon: Users, color: 'sky' },
+                        { id: 'attendance', label: 'Attendance', desc: 'View daily class attendance records', icon: CalendarCheck, color: 'amber' },
+                      ]
+                  : [
+                      { id: 'dashboard', label: 'Dashboard', desc: 'Institutional overview, enrollment stats, fee collection & quick actions', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'school', label: 'School & Academic Setup', desc: 'Academic calendar lock, school profile, faculty teachers, grades & CBC subjects', icon: Building2, color: 'violet' },
+                      { id: 'learners', label: 'Learners & Parents', desc: 'Student admissions, parent directory, streams & learner records', icon: Users, color: 'sky' },
+                      { id: 'fees', label: 'Tuition & Fees', desc: 'Fee structures, M-Pesa & bank payments, balances & official receipts', icon: Wallet, color: 'emerald' },
+                      { id: 'automated_reminders_nav', tab: 'reminders', label: 'Automated Reminders', desc: 'SMS fee reminders, exam alerts & parent broadcast messages', icon: Bell, color: 'amber' },
+                      { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Subject scoresheets, grade broadsheets & printable CBC scorecards', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'attendance', label: 'Attendance', desc: 'Daily roll call, term attendance registers & interruption snapshots', icon: CalendarCheck, color: 'teal' },
+                      { id: 'reports', label: 'Monthly Reports', desc: 'Financial summaries, attendance analytics & Ministry compliance reports', icon: BarChart3, color: 'slate' },
+                    ];
+
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-6xl mx-auto">
+                  {modules.map((mod) => {
+                    const Icon = mod.icon;
+                    const targetTab = (mod as any).tab || mod.id;
+                    return (
+                      <button
+                        key={mod.id}
+                        type="button"
+                        onClick={() => setActiveTab(targetTab)}
+                        className="group bg-white hover:bg-indigo-50/40 rounded-2xl border border-slate-200 hover:border-indigo-400 p-5 text-left shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="p-3 rounded-xl bg-indigo-50 text-indigo-700 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                            <Icon className="w-6 h-6" />
+                          </div>
+                          <span className="text-[11px] font-bold text-indigo-600 group-hover:translate-x-0.5 transition-transform">
+                            Open →
+                          </span>
+                        </div>
+                        <div>
+                          <h2 className="text-base font-extrabold text-slate-900 group-hover:text-indigo-800 transition-colors">
+                            {mod.label}
+                          </h2>
+                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                            {mod.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+        ) : (
+          <div className="space-y-4 animate-in fade-in">
+            {/* Clean Back-to-Buttons Navigation Strip */}
+            <div className="flex items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab('menu')}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to All Modules</span>
+              </button>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                {activeTab === 'dashboard'
+                  ? 'Dashboard Overview'
+                  : activeTab === 'school'
+                  ? 'School & Academic Setup'
+                  : activeTab === 'learners'
+                  ? 'Learners & Parents'
+                  : activeTab === 'fees'
+                  ? 'Tuition & Fees'
+                  : activeTab === 'reminders'
+                  ? 'Automated Reminders'
+                  : activeTab === 'scorecards'
+                  ? 'Broadsheets & Scores'
+                  : activeTab === 'attendance'
+                  ? 'Attendance Register'
+                  : 'Monthly Reports'}
+              </span>
+            </div>
+
+            {activeTab === 'dashboard' && (
+              <DashboardView
+                onNavigateTab={setActiveTab}
+                onOpenRecordPayment={() => handleOpenRecordPayment()}
+                onOpenAddLearner={() => setIsEnrollModalOpen(true)}
+              />
+            )}
+
+            {activeTab === 'school' && <SchoolAcademicSetupView />}
+
+            {activeTab === 'learners' && (
+              <LearnersAndParentsView
+                onOpenAddModal={() => setIsEnrollModalOpen(true)}
+                onNavigateToFees={handleNavigateToFees}
+                onNavigateToScorecard={handleNavigateToScorecard}
+                onNavigateToAttendance={handleNavigateToAttendance}
+              />
+            )}
+
+            {activeTab === 'fees' && (
+              <TuitionFeesView
+                onOpenRecordPaymentModal={handleOpenRecordPayment}
+                selectedLearnerFilter={targetLearnerId}
+              />
+            )}
+
+            {activeTab === 'reminders' && <AutomatedRemindersView />}
+
+            {activeTab === 'scorecards' && (
+              <ScoreCardsView initialLearnerId={targetLearnerId} />
+            )}
+
+            {activeTab === 'attendance' && (
+              <AttendanceRegisterView initialLearnerId={targetLearnerId} />
+            )}
+
+            {activeTab === 'reports' && <MonthlyReportsView />}
+          </div>
         )}
-
-        {activeTab === 'school' && <SchoolAcademicSetupView />}
-
-        {activeTab === 'learners' && (
-          <LearnersAndParentsView
-            onOpenAddModal={() => setIsEnrollModalOpen(true)}
-            onNavigateToFees={handleNavigateToFees}
-            onNavigateToScorecard={handleNavigateToScorecard}
-            onNavigateToAttendance={handleNavigateToAttendance}
-          />
-        )}
-
-        {activeTab === 'fees' && (
-          <TuitionFeesView
-            onOpenRecordPaymentModal={handleOpenRecordPayment}
-            selectedLearnerFilter={targetLearnerId}
-          />
-        )}
-
-        {activeTab === 'reminders' && <AutomatedRemindersView />}
-
-        {activeTab === 'scorecards' && (
-          <ScoreCardsView initialLearnerId={targetLearnerId} />
-        )}
-
-        {activeTab === 'attendance' && (
-          <AttendanceRegisterView initialLearnerId={targetLearnerId} />
-        )}
-
-        {activeTab === 'reports' && <MonthlyReportsView />}
       </main>
 
       {/* Modals */}

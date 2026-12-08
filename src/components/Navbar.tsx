@@ -352,248 +352,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Tier 1: Centered School Name & Wing + Top-Right Install & Sign Out */}
-        <div className="relative flex flex-col lg:flex-row items-center justify-center py-2.5 gap-2">
-
-          {/* Zone 1: Centered School Crest, School Name & Wing */}
-          <div className="flex items-center justify-center gap-2.5 relative lg:px-56">
-            <img
-              src={resolveComprehensiveSeal(schoolProfile, crestImage)}
-              alt={`${schoolProfile?.name || 'School'} Official Seal`}
-              className="w-12 h-12 object-contain rounded-full border border-amber-200/70 bg-white shadow-2xs shrink-0"
-              referrerPolicy="no-referrer"
-            />
-            <div className="relative flex flex-col items-center text-center">
-              {(isOwner) ? (
-                <button
-                  onClick={() => setShowSchoolSwitcher(!showSchoolSwitcher)}
-                  className="text-center cursor-pointer hover:opacity-90 transition-opacity flex flex-col items-center group"
-                  title="App Owner: Click to view registered schools, switch institution, or manage locks"
-                >
-                  <div className="flex flex-col items-center">
-                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                      <span className="font-black text-base tracking-tight text-indigo-700 leading-tight">
-                        ElimuPulse
-                      </span>
-                      <span className="text-slate-300">·</span>
-                      <span className="font-black text-lg sm:text-xl tracking-tight text-slate-900 leading-tight truncate max-w-[230px] sm:max-w-none">
-                        {schoolProfile?.name || 'Comprehensive School'}
-                      </span>
-                      <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${showSchoolSwitcher ? 'rotate-180' : ''}`} />
-                    </div>
-                    <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm text-slate-600 font-bold flex-wrap mt-0.5">
-                      <span className="text-emerald-700 font-semibold">{schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}</span>
-                      <span className="text-slate-300">·</span>
-                      <span className="text-indigo-700 font-semibold">{schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}</span>
-                      <span className="text-slate-300">·</span>
-                      {schoolProfile?.isLocked ? (
-                        <span className="inline-flex items-center gap-1 font-bold text-rose-800 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-300 font-mono text-[9px]">
-                          <Lock className="w-2.5 h-2.5 text-rose-600" />
-                          LOCKED
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-300 font-mono text-[9px]">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          LIVE SYSTEM
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              ) : (
-                <div className="text-center flex flex-col items-center">
-                  <div className="flex flex-col items-center">
-                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                      {currentUser?.role !== 'teacher' && (
-                        <>
-                          <span className="font-black text-base tracking-tight text-indigo-700 leading-tight">
-                            ElimuPulse
-                          </span>
-                          <span className="text-slate-300">·</span>
-                        </>
-                      )}
-                      <span className="font-black text-lg sm:text-xl tracking-tight text-slate-900 leading-tight truncate max-w-[260px] sm:max-w-none">
-                        {schoolProfile?.name || 'Comprehensive School'}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm text-slate-600 font-bold flex-wrap mt-0.5">
-                      {currentUser?.role === 'teacher' ? (
-                        resolvedTeacherWing === 'Primary' ? (
-                          <span className="text-emerald-700 font-semibold">
-                            {schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary School`}
-                          </span>
-                        ) : resolvedTeacherWing === 'Junior' ? (
-                          <span className="text-indigo-700 font-semibold">
-                            {schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior School`}
-                          </span>
-                        ) : (
-                          <>
-                            <span className="text-emerald-700 font-semibold">
-                              {schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary School`}
-                            </span>
-                            <span className="text-slate-300">·</span>
-                            <span className="text-indigo-700 font-semibold">
-                              {schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior School`}
-                            </span>
-                          </>
-                        )
-                      ) : (
-                        <>
-                          <span className="text-emerald-700 font-semibold">{schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}</span>
-                          <span className="text-slate-300">·</span>
-                          <span className="text-indigo-700 font-semibold">{schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}</span>
-                        </>
-                      )}
-                      {currentUser?.role !== 'teacher' && (
-                        <>
-                          <span className="text-slate-300">·</span>
-                          <span className="text-slate-400 font-mono text-[10px]">{schoolProfile?.registrationNumber || schoolProfile?.county}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* School Switcher & Management Dropdown - Owner Access Only */}
-              {(isOwner) && showSchoolSwitcher && (
-                <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 p-2 text-xs">
-                  <div className="p-2 border-b border-slate-100 flex items-center justify-between">
-                    <span className="font-bold text-slate-800 uppercase tracking-wider text-[10px]">
-                      Registered Institutions ({registeredSchools?.length || 1})
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-400">Multi-Tenancy</span>
-                  </div>
-
-                  <div className="max-h-56 overflow-y-auto py-1 space-y-1">
-                    {(registeredSchools || []).map((sch) => {
-                      const isCurrent = sch.id === currentSchoolId;
-                      return (
-                        <div
-                          key={sch.id}
-                          className={`w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors ${
-                            isCurrent
-                              ? 'bg-indigo-50 border border-indigo-200 text-indigo-900 font-semibold'
-                              : 'hover:bg-slate-50 text-slate-700'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              switchActiveSchool(sch.id);
-                              setShowSchoolSwitcher(false);
-                            }}
-                            className="flex-1 text-left truncate pr-2 cursor-pointer"
-                          >
-                            <div className="font-medium truncate">{sch.name}</div>
-                            <div className="text-[10px] text-slate-500 font-mono">
-                              {sch.registrationNumber || sch.county}
-                            </div>
-                          </button>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {sch.isLocked ? (
-                              <span className="p-1 rounded bg-rose-100 text-rose-700" title="School is locked (faculty logins blocked)">
-                                <Lock className="w-3 h-3" />
-                              </span>
-                            ) : (
-                              <span className="p-1 rounded bg-emerald-100 text-emerald-700" title="School is unlocked">
-                                <Unlock className="w-3 h-3" />
-                              </span>
-                            )}
-                            {isCurrent && <Check className="w-3.5 h-3.5 text-indigo-600 font-bold" />}
-
-                            {/* Owner Delete Button */}
-                            {isOwnerAccountActive && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setShowSchoolSwitcher(false);
-                                  setSchoolToDelete(sch);
-                                  setIsDeleteModalOpen(true);
-                                }}
-                                className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-100 rounded transition-colors cursor-pointer ml-0.5"
-                                title={`Delete ${sch.name} (Owner Only)`}
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {isOwnerAccountActive && (
-                    <div className="pt-2 border-t border-slate-100 mt-1 space-y-1">
-                      <button
-                        onClick={() => {
-                          setShowSchoolSwitcher(false);
-                          setIsRegisterSchoolOpen(true);
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg font-semibold transition-colors cursor-pointer text-[11px]"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>+ Register New School (Owner Approval)</span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setShowSchoolSwitcher(false);
-                          setIsSchoolLockModalOpen(true);
-                        }}
-                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer text-[11px] ${
-                          schoolProfile.isLocked
-                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                            : 'text-rose-700 bg-rose-50 hover:bg-rose-100'
-                        }`}
-                      >
-                        {schoolProfile.isLocked ? (
-                          <>
-                            <Unlock className="w-3.5 h-3.5" />
-                            <span>Unlock School Portal</span>
-                          </>
-                        ) : (
-                          <>
-                            <Lock className="w-3.5 h-3.5" />
-                            <span>Lock School Portal</span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setShowSchoolSwitcher(false);
-                          setSchoolToDelete(schoolProfile);
-                          setIsDeleteModalOpen(true);
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer text-[11px] text-rose-700 bg-rose-50 hover:bg-rose-100"
-                        title="Permanently delete current school (Owner Only)"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Delete Current School (Owner Only)</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Zone 3: Top-Right Install App & Sign Out Controls */}
-          <div className="flex items-center justify-end gap-2 shrink-0 py-0.5">
-            {/* Quick School Register & Lock Buttons for Owner */}
-            {isOwnerAccountActive && (
-              <div className="hidden sm:flex items-center gap-1.5">
-
-              </div>
-            )}
-
-            {/* Install PWA Button for Phones, Tablets, and Laptops */}
+        {/* Tier 1: Centered School Name, Wings, Department & App Owner Pill */}
+        <div className="relative flex flex-col items-center justify-center py-3 gap-2">
+          {/* Top-Right Compact Install & Sign Out */}
+          <div className="w-full sm:w-auto sm:absolute sm:right-0 sm:top-3 flex items-center justify-end gap-2">
             <PWAInstallButton variant="navbar" />
-
-            {/* Audit Log button (Owner Account Only) */}
-            {isOwnerAccountActive && (
+            {isOwnerAccountActive && onOpenAuditLog && (
               <button
                 onClick={onOpenAuditLog}
                 title="Security & System Audit Log"
@@ -602,167 +366,302 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <FileText className="w-4 h-4" />
               </button>
             )}
-
-            {/* Authenticated User Badge / Owner Responsibility Switcher */}
-            {(isOwner) ? (
-              <div className="flex items-center gap-2">
-                
-
-                <div className="relative">
-                  {isOwnerAccountActive ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowOwnerSwitcher(!showOwnerSwitcher)}
-                      className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 rounded-md transition-all cursor-pointer shadow-xs"
-                      title="App Owner: Click to switch active responsibility (Owner, HOI, Deputy HOI, Senior Teacher, Class Teacher, Subject Teacher, Parent)"
-                    >
-                      <Crown className="w-3.5 h-3.5 text-amber-600 fill-amber-500 shrink-0" />
-                      <span className="font-bold text-amber-900">App Owner</span>
-                      <span className="text-amber-400">·</span>
-                      <span className="font-semibold text-indigo-900 truncate max-w-[140px]">
-                        {getOwnerDesignationLabel(currentUser)}
-                      </span>
-                      <ChevronDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setShowOwnerSwitcher(!showOwnerSwitcher)}
-                      className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition-colors cursor-pointer"
-                    >
-                      <div className="w-2 h-2 rounded-full bg-emerald-600" />
-                      <span className="max-w-[130px] truncate font-semibold text-slate-800">{currentUser?.name}</span>
-                      <span className="text-slate-400">·</span>
-                      <span className="font-semibold text-indigo-700">{getRoleBadge(currentUser)}</span>
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    </button>
-                  )}
-
-                {showOwnerSwitcher && (
-                  <div
-                    className="absolute right-0 mt-2 w-84 bg-white rounded-xl shadow-2xl border border-slate-200 py-2.5 z-50 text-xs animate-in fade-in"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="px-3.5 py-2 border-b border-slate-100 bg-amber-50/50 rounded-t-xl">
-                      <div className="flex items-center gap-1.5">
-                        <Crown className="w-4 h-4 text-amber-600 fill-amber-500" />
-                        <span className="font-bold text-slate-900">Owner Responsibility Center</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                        As the application owner, switch between your authorized responsibilities across {schoolProfile?.name || 'the institution'}:
-                      </p>
-                    </div>
-
-                    <div className="max-h-96 overflow-y-auto py-1 divide-y divide-slate-50">
-                      {OWNER_RESPONSIBILITIES.map((resp) => {
-                        const Icon = resp.icon;
-                        const isCurrent = currentUser?.ownerDesignation === resp.id || (!currentUser?.ownerDesignation && resp.id === 'owner');
-                        return (
-                          <button
-                            key={resp.id}
-                            type="button"
-                            onClick={() => {
-                              switchOwnerResponsibility(resp.id);
-                              setActiveTab('dashboard');
-                              setShowOwnerSwitcher(false);
-                            }}
-                            className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer ${
-                              isCurrent ? 'bg-indigo-50/80 border-l-3 border-indigo-600' : ''
-                            }`}
-                          >
-                            <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
-                              isCurrent ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'
-                            }`}>
-                              <Icon className="w-4 h-4" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="font-bold text-slate-900 truncate">{resp.label}</span>
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium shrink-0 ${
-                                  isCurrent ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
-                                }`}>
-                                  {resp.badge}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
-                                {resp.description}
-                              </p>
-                            </div>
-                            {isCurrent && (
-                              <Check className="w-4 h-4 text-indigo-600 shrink-0 mt-1" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="px-3.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                      <span>📱 Single Active Phone Protected</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowOwnerSwitcher(false)}
-                        className="text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </div>
-                )}
-                </div>
-              </div>
-              ) : currentUser?.role !== 'teacher' ? (
-              <div className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-300 rounded-md">
-                <div className="w-2 h-2 rounded-full bg-emerald-600" />
-                <span className="max-w-[130px] truncate font-semibold text-slate-800">{currentUser?.name}</span>
-                <span className="text-slate-400">·</span>
-                <span className="font-semibold text-indigo-700">{getRoleBadge(currentUser)}</span>
-              </div>
-              ) : null}
-
-            {/* Quick Sign Out Button */}
             <button
               onClick={() => logout()}
               title="Sign out and return to the Phone/ID login portal"
               className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-300 rounded-md transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span>Sign Out</span>
             </button>
           </div>
-        </div>
 
-        {/* Tier 2: Centered Department & Designation directly below School Name & Wing */}
-        {resolvedDeptAndDesignation && (
-          <div className="flex items-center justify-center gap-2 flex-wrap py-1.5 border-t border-slate-100/80 text-xs">
-            <span className="font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200/80">
-              Department: {resolvedDeptAndDesignation.department}
-            </span>
-            <span className="text-slate-300">·</span>
-            <span className="font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/80">
-              {resolvedDeptAndDesignation.designation}
-            </span>
+          {/* Centered School Crest, School Name & Wings */}
+          <div className="flex flex-col items-center text-center relative">
+            <div className="flex items-center justify-center gap-2.5">
+              <img
+                src={resolveComprehensiveSeal(schoolProfile, crestImage)}
+                alt={`${schoolProfile?.name || 'School'} Official Seal`}
+                className="w-12 h-12 object-contain rounded-full border border-amber-200/70 bg-white shadow-2xs shrink-0"
+                referrerPolicy="no-referrer"
+              />
+              {isOwner ? (
+                <button
+                  onClick={() => setShowSchoolSwitcher(!showSchoolSwitcher)}
+                  className="text-center cursor-pointer hover:opacity-90 transition-opacity flex flex-col items-center group"
+                  title="App Owner: Click to view registered schools, switch institution, or manage locks"
+                >
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                    <span className="font-black text-base tracking-tight text-indigo-700 leading-tight">
+                      ElimuPulse
+                    </span>
+                    <span className="text-slate-300">·</span>
+                    <span className="font-black text-lg sm:text-xl tracking-tight text-slate-900 leading-tight">
+                      {schoolProfile?.name || 'Comprehensive School'}
+                    </span>
+                    <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${showSchoolSwitcher ? 'rotate-180' : ''}`} />
+                  </div>
+                  <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm text-slate-600 font-bold flex-wrap mt-0.5">
+                    <span className="text-emerald-700 font-semibold">
+                      {schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}
+                    </span>
+                    <span className="text-slate-300">·</span>
+                    <span className="text-indigo-700 font-semibold">
+                      {schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}
+                    </span>
+                    {schoolProfile?.isLocked && (
+                      <>
+                        <span className="text-slate-300">·</span>
+                        <span className="inline-flex items-center gap-1 font-bold text-rose-800 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-300 font-mono text-[9px]">
+                          <Lock className="w-2.5 h-2.5 text-rose-600" />
+                          LOCKED
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </button>
+              ) : (
+                <div className="text-center flex flex-col items-center">
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                    {currentUser?.role !== 'teacher' && (
+                      <>
+                        <span className="font-black text-base tracking-tight text-indigo-700 leading-tight">
+                          ElimuPulse
+                        </span>
+                        <span className="text-slate-300">·</span>
+                      </>
+                    )}
+                    <span className="font-black text-lg sm:text-xl tracking-tight text-slate-900 leading-tight">
+                      {schoolProfile?.name || 'Comprehensive School'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm text-slate-600 font-bold flex-wrap mt-0.5">
+                    {currentUser?.role === 'teacher' ? (
+                      resolvedTeacherWing === 'Primary' ? (
+                        <span className="text-emerald-700 font-semibold">
+                          {schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary School`}
+                        </span>
+                      ) : resolvedTeacherWing === 'Junior' ? (
+                        <span className="text-indigo-700 font-semibold">
+                          {schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior School`}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-emerald-700 font-semibold">
+                            {schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary School`}
+                          </span>
+                          <span className="text-slate-300">·</span>
+                          <span className="text-indigo-700 font-semibold">
+                            {schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior School`}
+                          </span>
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <span className="text-emerald-700 font-semibold">
+                          {schoolProfile?.primaryWingName || `${schoolProfile?.name || ''} Primary Wing`}
+                        </span>
+                        <span className="text-slate-300">·</span>
+                        <span className="text-indigo-700 font-semibold">
+                          {schoolProfile?.juniorWingName || `${schoolProfile?.name || ''} Junior Wing`}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Centered Department directly below School Name & Wings */}
+            {resolvedDeptAndDesignation && (
+              <div className="flex items-center justify-center gap-2 flex-wrap mt-1.5 text-xs">
+                <span className="font-semibold text-indigo-700 bg-indigo-50 px-3 py-0.5 rounded-full border border-indigo-200/80">
+                  Department: {resolvedDeptAndDesignation.department}
+                </span>
+                {!isOwner && (
+                  <>
+                    <span className="text-slate-300">·</span>
+                    <span className="font-bold text-emerald-800 bg-emerald-50 px-3 py-0.5 rounded-full border border-emerald-200/80">
+                      {resolvedDeptAndDesignation.designation}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* School Switcher & Management Dropdown - Owner Access Only */}
+            {isOwner && showSchoolSwitcher && (
+              <div className="mt-2 w-76 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 p-2 text-xs text-left">
+                <div className="px-2.5 py-1.5 border-b border-slate-100 mb-1 flex items-center justify-between">
+                  <span className="font-bold text-slate-800 text-[11px] uppercase tracking-wider">Registered Schools</span>
+                  <span className="text-[10px] font-mono bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded font-bold">{registeredSchools.length} Active</span>
+                </div>
+                <div className="max-h-48 overflow-y-auto space-y-1">
+                  {registeredSchools.map((s) => {
+                    const isCurrent = s.id === currentSchoolId;
+                    return (
+                      <div
+                        key={s.id}
+                        onClick={() => {
+                          switchActiveSchool(s.id);
+                          setShowSchoolSwitcher(false);
+                        }}
+                        className={`p-2 rounded-lg cursor-pointer flex items-center justify-between transition-colors ${
+                          isCurrent ? 'bg-indigo-50 border border-indigo-200' : 'hover:bg-slate-50 border border-transparent'
+                        }`}
+                      >
+                        <div className="min-w-0 pr-2">
+                          <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
+                            <span>{s.name}</span>
+                            {s.isLocked && <Lock className="w-3 h-3 text-rose-600 shrink-0" />}
+                          </div>
+                          <div className="text-[10px] text-slate-500 font-mono truncate">
+                            {s.county || 'School'} · {s.registrationNumber || 'Registered'}
+                          </div>
+                        </div>
+                        {isCurrent && (
+                          <span className="text-[10px] font-bold text-indigo-700 bg-white px-1.5 py-0.5 rounded border border-indigo-200 shrink-0">
+                            Active
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {isOwnerAccountActive && (
+                  <div className="pt-2 border-t border-slate-100 mt-1 space-y-1">
+                    <button
+                      onClick={() => {
+                        setShowSchoolSwitcher(false);
+                        setIsRegisterSchoolOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg font-semibold transition-colors cursor-pointer text-[11px]"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ Register New School (Owner Approval)</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowSchoolSwitcher(false);
+                        setIsSchoolLockModalOpen(true);
+                      }}
+                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer text-[11px] ${
+                        schoolProfile.isLocked
+                          ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                          : 'text-rose-700 bg-rose-50 hover:bg-rose-100'
+                      }`}
+                    >
+                      {schoolProfile.isLocked ? (
+                        <>
+                          <Unlock className="w-3.5 h-3.5" />
+                          <span>Unlock School Portal</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Lock School Portal</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowSchoolSwitcher(false);
+                        setSchoolToDelete(schoolProfile);
+                        setIsDeleteModalOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer text-[11px] text-rose-700 bg-rose-50 hover:bg-rose-100"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Current School (Owner Only)</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        )}
 
-        {/* Tier 2: Centered Navigation Links directly below the School Wing */}
-        <nav className="flex items-center justify-start sm:justify-center gap-4 sm:gap-6 overflow-x-auto py-2 border-t border-slate-100 text-xs sm:text-sm font-medium text-slate-600">
-          {navLinks.map((link) => {
-            const isActive = activeTab === link.id;
-            return (
+          {/* Centered App Owner Switcher Pill directly below School Name, Wings & Department */}
+          {isOwner && (
+            <div className="relative flex flex-col items-center mt-0.5">
               <button
-                key={link.id}
-                onClick={() => setActiveTab(link.id)}
-                className={`whitespace-nowrap px-2 py-1 rounded-md transition-colors cursor-pointer ${
-                  isActive
-                    ? 'text-indigo-700 font-bold bg-indigo-50/80 border-b-2 border-indigo-600'
-                    : 'hover:text-slate-900 hover:bg-slate-50'
-                }`}
+                type="button"
+                onClick={() => setShowOwnerSwitcher(!showOwnerSwitcher)}
+                className="flex items-center gap-2 px-4 py-1.5 text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 rounded-full transition-all cursor-pointer shadow-xs"
+                title="App Owner: Click to switch active responsibility"
               >
-                {link.label}
+                <Crown className="w-3.5 h-3.5 text-amber-600 fill-amber-500 shrink-0" />
+                <span className="font-bold text-amber-900">App Owner</span>
+                <span className="text-amber-400">·</span>
+                <span className="font-semibold text-indigo-900">
+                  {getOwnerDesignationLabel(currentUser)}
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 text-amber-700 shrink-0 transition-transform ${showOwnerSwitcher ? 'rotate-180' : ''}`} />
               </button>
-            );
-          })}
-        </nav>
+
+              {showOwnerSwitcher && (
+                <div
+                  className="mt-2 w-84 bg-white rounded-xl shadow-2xl border border-slate-200 py-2.5 z-50 text-xs text-left animate-in fade-in"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-3.5 py-2 border-b border-slate-100 bg-amber-50/50 rounded-t-xl">
+                    <div className="flex items-center gap-1.5">
+                      <Crown className="w-4 h-4 text-amber-600 fill-amber-500" />
+                      <span className="font-bold text-slate-900">Owner Responsibility Center</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      Switch your active responsibility across {schoolProfile?.name || 'the institution'}:
+                    </p>
+                  </div>
+
+                  <div className="max-h-80 overflow-y-auto py-1 divide-y divide-slate-50">
+                    {OWNER_RESPONSIBILITIES.map((resp) => {
+                      const Icon = resp.icon;
+                      const isCurrent =
+                        currentUser?.ownerDesignation === resp.id ||
+                        (!currentUser?.ownerDesignation && resp.id === 'owner');
+                      return (
+                        <button
+                          key={resp.id}
+                          type="button"
+                          onClick={() => {
+                            switchOwnerResponsibility(resp.id);
+                            setActiveTab('menu');
+                            setShowOwnerSwitcher(false);
+                          }}
+                          className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer ${
+                            isCurrent ? 'bg-indigo-50/80 border-l-3 border-indigo-600' : ''
+                          }`}
+                        >
+                          <div
+                            className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${
+                              isCurrent ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 truncate">{resp.label}</span>
+                              {isCurrent && (
+                                <span className="text-[10px] font-bold text-indigo-700 bg-white px-1.5 py-0.5 rounded border border-indigo-200 shrink-0">
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
+                              {resp.description}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* New School Registration Modal (Owner Only) */}
