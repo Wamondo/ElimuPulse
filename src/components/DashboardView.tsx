@@ -3001,9 +3001,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
-          const effectiveDesignation = currentUser?.isOwner
-    ? (currentUser.ownerDesignation || 'owner')
-    : (currentUser?.adminDesignation || (currentUser?.role === 'bursar' ? 'bursar' : 'hoi'));
+          
 
       {/* Primary Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
