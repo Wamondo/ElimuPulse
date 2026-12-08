@@ -1151,16 +1151,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const addAuditLog = (action: string, details: string, securityFlag = false) => {
     const now = new Date();
     const formattedTime = now.toISOString().replace('T', ' ').slice(0, 19);
+    const activeDesignation = currentUser?.isOwner
+      ? `Owner -> ${(currentUser.ownerDesignation || 'owner').toUpperCase()}`
+      : (currentUser?.adminDesignation || currentUser?.teacherType || currentUser?.role || 'GUEST').toUpperCase();
+    const wingLabel = currentUser?.wing ? ` · Wing: ${currentUser.wing}` : '';
+    const enrichedDetails = `[${activeDesignation}${wingLabel}] ${details}`;
     const newEntry: AuditLogEntry = {
       id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       timestamp: formattedTime,
-      userName: currentUser?.name,
+      userName: currentUser?.name || 'System',
       userRole: currentUser?.role,
       action,
-      details,
+      details: enrichedDetails,
       securityFlag,
     };
-    setAuditLogs((prev) => [newEntry, ...prev.slice(0, 49)]);
+    setAuditLogs((prev) => [newEntry, ...prev.slice(0, 99)]);
   };
 
   const loginAsLearner = (studentOrUpiInput: string): { success: boolean; error?: string; learner?: LearnerRecord } => {

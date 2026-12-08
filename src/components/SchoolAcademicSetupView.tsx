@@ -33,6 +33,7 @@ import { INITIAL_SUBJECTS } from '../data/mockData';
 import { validateKenyanPhoneNumber } from '../services/cryptoService';
 import { NewSchoolRegistrationModal } from './NewSchoolRegistrationModal';
 import { SchoolLockModal } from './SchoolLockModal';
+import jsPDF from 'jspdf';
 import { DeleteSchoolModal } from './DeleteSchoolModal';
 import crestImage from '../assets/images/school_crest_emblem_1792317813141.jpg';
 import {
@@ -668,6 +669,92 @@ export const SchoolAcademicSetupView: React.FC = () => {
     showNotification(
       `Official KNEC 901/601/301 curriculum synchronized (${INITIAL_SUBJECTS.length} subjects: Junior 901-912, Upper Primary 601-612, Lower Primary 301-307)!`
     );
+  };
+
+    const handleExportStaffDirectoryPdf = () => {
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    doc.setFillColor(30, 27, 75);
+    doc.rect(0, 0, pageWidth, 32, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text((schoolProfile.name || 'MWIVONA COMPREHENSIVE SCHOOL').toUpperCase(), pageWidth / 2, 13, { align: 'center' });
+
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(
+      `OFFICIAL TSC & MINISTRY OF EDUCATION STAFF & WING DIRECTORY · CODE: ${schoolProfile.registrationNumber || 'N/A'}`,
+      pageWidth / 2,
+      20,
+      { align: 'center' }
+    );
+    doc.setFontSize(8);
+    doc.text(
+      `${schoolProfile.subCounty || ''}, ${schoolProfile.county || ''} · Generated: ${new Date().toLocaleDateString('en-KE')}`,
+      pageWidth / 2,
+      26,
+      { align: 'center' }
+    );
+
+    const roleLabels: Record<string, string> = {
+      hoi: 'Head of Institution (HOI)',
+      deputy_hoi: 'Deputy Head of Institution',
+      senior_teacher: 'Senior Teacher (C4/C5)',
+      exam_council: 'Examinations Officer / Council',
+      guidance_counseling: 'Guidance & Counseling / Career',
+      bursar: 'School Bursar / Accounts Clerk',
+      registry_clerk: 'School Secretary / Registry Clerk',
+    };
+
+    const adminRows = adminAccounts.map((a, idx) => [
+      String(idx + 1),
+      a.name,
+      roleLabels[a.designation || ''] || a.title || a.role.toUpperCase(),
+      a.wing || 'Both',
+      a.phone,
+      a.nationalOrStaffId,
+    ]);
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('1. INSTITUTIONAL ADMINISTRATION & NON-TEACHING OFFICERS', 14, 41);
+
+    autoTable(doc, {
+      startY: 44,
+      head: [['#', 'Full Name', 'Official TSC / MoE Role', 'Wing Scope', 'Phone', 'National / Staff ID']],
+      body: adminRows.length > 0 ? adminRows : [['—', 'No registered administrators yet', '—', '—', '—', '—']],
+      theme: 'grid',
+      headStyles: { fillColor: [49, 46, 129], fontSize: 8 },
+      styles: { fontSize: 8, cellPadding: 2.2 },
+    });
+
+    const afterAdminsY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 80;
+    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('2. TEACHING FACULTY (CLASS TEACHERS & SUBJECT SPECIALISTS)', 14, afterAdminsY + 10);
+
+    const teacherRows = teachers.map((t, idx) => [
+      String(idx + 1),
+      t.name,
+      t.teacherType === 'class_teacher' ? `Class Teacher (${t.assignedGrade || 'Unassigned'})` : 'Subject Teacher',
+      t.wing || 'Junior',
+      (t.registeredSubjects || []).join(', ') || 'General',
+      t.tscNumber || t.nationalId || '—',
+    ]);
+
+    autoTable(doc, {
+      startY: afterAdminsY + 13,
+      head: [['#', 'Teacher Name', 'Designation / Class', 'Wing', 'Registered Learning Areas', 'TSC / ID No.']],
+      body: teacherRows.length > 0 ? teacherRows : [['—', 'No registered faculty teachers yet', '—', '—', '—', '—']],
+      theme: 'grid',
+      headStyles: { fillColor: [6, 95, 70], fontSize: 8 },
+      styles: { fontSize: 8, cellPadding: 2.2 },
+    });
+
+    doc.save(`${(schoolProfile.name || 'School').replace(/\s+/g, '_')}_TSC_Staff_Directory.pdf`);
   };
 
   // Admin Account Handlers
@@ -1704,7 +1791,14 @@ export const SchoolAcademicSetupView: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={handleOpenAddAdmin}
+              onClick={handleExportStaffDirectoryPdf}
+                className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold rounded-lg text-xs cursor-pointer transition-colors"
+              >
+                <span>Export Staff Directory PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenAddAdmin}
               className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
             >
               <Plus className="w-4 h-4" />
