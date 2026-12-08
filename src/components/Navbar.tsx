@@ -18,6 +18,8 @@ import {
   Unlock,
   Plus,
   Trash2
+,
+  Shield,
 } from 'lucide-react';
 import crestImage from '../assets/images/school_crest_emblem_1792317813141.jpg';
 import { resolveComprehensiveSeal } from '../utils/schoolResolvers';
