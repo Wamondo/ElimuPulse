@@ -17,10 +17,22 @@
       }
     },
     "schools": {
-      ".read": true,
+      ".read": false,
+      ".write": false,
       "$schoolId": {
-        ".validate": "newData.hasChildren()",
-        ".write": "newData.exists()"
+        ".read": false,
+        ".write": false,
+        "counselingCases": {
+          ".read": "auth != null && root.child('users').child(auth.uid).child('approved').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'owner' || root.child('users').child(auth.uid).child('role').val() == 'admin' || root.child('users').child(auth.uid).child('role').val() == 'hoi' || root.child('users').child(auth.uid).child('role').val() == 'guidance_counseling' || root.child('users').child(auth.uid).child('adminDesignation').val() == 'hoi' || root.child('users').child(auth.uid).child('adminDesignation').val() == 'guidance_counseling')",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('approved').val() == true && (root.child('users').child(auth.uid).child('role').val() == 'owner' || root.child('users').child(auth.uid).child('role').val() == 'admin' || root.child('users').child(auth.uid).child('role').val() == 'hoi' || root.child('users').child(auth.uid).child('role').val() == 'guidance_counseling' || root.child('users').child(auth.uid).child('adminDesignation').val() == 'hoi' || root.child('users').child(auth.uid).child('adminDesignation').val() == 'guidance_counseling')",
+          "$caseId": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['id', 'learnerId', 'learnerName', 'sessionDate', 'category', 'presentingIssue', 'interventionPlan', 'recordedByRole']) && (newData.child('recordedByRole').val() == 'Head of Institution (HOI)' || newData.child('recordedByRole').val() == 'Guidance & Counseling Teacher'))"
+          }
+        },
+        "$otherNode": {
+          ".read": true,
+          ".write": "newData.exists()"
+        }
       }
     },
     "elimupulse": {

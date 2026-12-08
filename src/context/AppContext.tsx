@@ -603,6 +603,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     return () => unsubscribe();
   }, []);
+
+  // sync-active-designation-rtdb: mirror active designation to users/{uid} for RTDB security rules
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid || !currentUser) return;
+    const activeDesig = currentUser.isOwner
+      ? (currentUser.ownerDesignation || 'owner')
+      : (currentUser.adminDesignation || currentUser.role || 'teacher');
+    update(ref(rtdb, `users/${uid}`), {
+      adminDesignation: activeDesig,
+      isOwner: Boolean(currentUser.isOwner),
+    }).catch(() => {});
+  }, [currentUser?.role, currentUser?.adminDesignation, currentUser?.ownerDesignation, currentUser?.isOwner]);
   
   const [decryptedParentIds, setDecryptedParentIds] = useState<Set<string>>(new Set());
   const [ownerDeviceLock, setOwnerDeviceLock] = useState<OwnerDeviceLock | null>(() => {
