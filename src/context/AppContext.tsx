@@ -64,7 +64,7 @@ import {
   firebaseProjectId,
 } from '../services/firebase';
 import { onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
-import { ref, get, set } from 'firebase/database';
+import { ref, get, set , update } from 'firebase/database';
 import { auth, rtdb } from '../services/firebase';
 import {
   getCurrentDeviceId,
