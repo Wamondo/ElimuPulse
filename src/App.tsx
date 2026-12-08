@@ -12,6 +12,7 @@ import { AutomatedRemindersView } from './components/AutomatedRemindersView';
 import { ScoreCardsView } from './components/ScoreCardsView';
 import { AttendanceRegisterView } from './components/AttendanceRegisterView';
 import { MonthlyReportsView } from './components/MonthlyReportsView';
+import { CounselingLogView } from './components/CounselingLogView';
 import { SchoolAcademicSetupView } from './components/SchoolAcademicSetupView';
 import { RecordPaymentModal } from './components/RecordPaymentModal';
 import { EnrollLearnerModal } from './components/EnrollLearnerModal';
@@ -31,6 +32,7 @@ import { ShieldCheck,
   Database,
   Sparkles,
   ArrowLeft,
+  HeartHandshake,
   LayoutGrid,
   Building2,
   Users,
@@ -276,6 +278,7 @@ const MainLayout: React.FC = () => {
                       { id: 'dashboard', label: 'Welfare & Career Dashboard', desc: 'Learner psychosocial support, absenteeism alerts & career pathways', icon: LayoutGrid, color: 'indigo' },
                       { id: 'learners', label: 'Learners & Welfare Profiles', desc: 'Monitor student welfare notes, medical alerts & guardian contacts', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance & Welfare Trends', desc: 'Identify chronic absenteeism & pastoral follow-up cases', icon: CalendarCheck, color: 'teal' },
+                      { id: 'counseling', label: 'Confidential Case Log', desc: 'Restricted safeguarding, psychosocial notes & CBE career pathway vault', icon: HeartHandshake, color: 'emerald' },
                       { id: 'reports', label: 'Academic & Pathway Reports', desc: 'Analyze learner strengths for Senior School STEM, Social Sciences & Arts pathways', icon: BarChart3, color: 'rose' },
                     ]
                   : currentUser?.role === 'teacher'
@@ -391,6 +394,8 @@ const MainLayout: React.FC = () => {
                   ? 'Broadsheets & Scores'
                   : activeTab === 'attendance'
                   ? 'Attendance Register'
+                  : activeTab === 'counseling'
+                  ? 'Guidance & Career Counseling Vault'
                   : 'Monthly Reports'}
               </span>
             </div>
@@ -432,6 +437,8 @@ const MainLayout: React.FC = () => {
             )}
 
             {activeTab === 'reports' && <MonthlyReportsView />}
+
+            {activeTab === 'counseling' && <CounselingLogView />}
           </div>
         )}
       </main>
