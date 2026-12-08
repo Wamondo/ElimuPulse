@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, ShieldCheck, CheckCircle2, XCircle, Clock, UserCheck, Building2 } from 'lucide-react';
+import { X, ShieldCheck, CheckCircle2, XCircle, Clock, UserCheck, Building2, Save } from 'lucide-react';
 import { onValue, ref, update, remove } from 'firebase/database';
 import { rtdb } from '../services/firebase';
 import { useApp } from '../context/AppContext';
+import { StaffDesignation, SchoolWing } from '../types';
 
 interface StaffApprovalsModalProps {
   isOpen: boolean;
@@ -14,16 +15,48 @@ interface StaffUserEntry {
   name?: string;
   email?: string;
   subject?: string;
-  role?: 'teacher' | 'admin' | string;
+  role?: 'teacher' | 'admin' | 'bursar' | string;
+  designation?: StaffDesignation;
+  adminDesignation?: StaffDesignation;
+  teacherType?: StaffDesignation;
+  wing?: SchoolWing;
   approved?: boolean;
   schoolId?: string;
   schoolName?: string;
   createdAt?: number;
 }
 
+const DESIGNATION_OPTIONS: { value: StaffDesignation; label: string; group: string }[] = [
+  { value: 'hoi', label: 'Head of Institution (HOI)', group: 'Executive' },
+  { value: 'deputy_hoi', label: 'Deputy Head of Institution', group: 'Executive' },
+  { value: 'senior_teacher', label: 'Senior Teacher (C4/C5)', group: 'Academic Leadership' },
+  { value: 'exam_council', label: 'Examinations Officer / Council', group: 'Academic Leadership' },
+  { value: 'class_teacher', label: 'Class Teacher', group: 'Teaching Faculty' },
+  { value: 'subject_teacher', label: 'Subject Teacher', group: 'Teaching Faculty' },
+  { value: 'guidance_counseling', label: 'Guidance & Counseling / Career', group: 'Student Welfare' },
+  { value: 'bursar', label: 'Bursar / Accounts Clerk', group: 'Finance & Administration' },
+  { value: 'registry_clerk', label: 'School Secretary / Registry Clerk', group: 'Finance & Administration' },
+];
+
+const WING_OPTIONS: { value: SchoolWing; label: string }[] = [
+  { value: 'all', label: 'All Wings (Comprehensive)' },
+  { value: 'primary', label: 'Primary Wing (Grades 1–6)' },
+  { value: 'junior', label: 'Junior Wing (Grades 7–9)' },
+];
+
+const resolveEntryDesignation = (data: any): StaffDesignation => {
+  const raw = data?.designation || data?.adminDesignation || data?.teacherType;
+  if (raw && DESIGNATION_OPTIONS.some((o) => o.value === raw)) return raw as StaffDesignation;
+  if (data?.role === 'bursar') return 'bursar';
+  if (data?.role === 'admin') return 'hoi';
+  return 'subject_teacher';
+};
+
 export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen, onClose }) => {
   const { currentUser, isOwner, schoolProfile, schools, teachers, addTeacher } = useApp();
   const [staffList, setStaffList] = useState<StaffUserEntry[]>([]);
+  const [selectedDesignations, setSelectedDesignations] = useState<Record<string, StaffDesignation>>({});
+  const [selectedWings, setSelectedWings] = useState<Record<string, SchoolWing>>({});
   const [loading, setLoading] = useState(true);
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -42,19 +75,42 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
           return;
         }
         const entries: StaffUserEntry[] = Object.entries(val)
-          .map(([uid, data]) => ({
-            uid,
-            name: data?.name || 'Unnamed Staff',
-            email: data?.email || '',
-            subject: data?.subject || 'Teaching Staff',
-            role: data?.role === 'admin' ? 'admin' : 'teacher',
-            approved: data?.approved === true,
-            schoolId: data?.schoolId || 'default',
-            schoolName: data?.schoolName || '',
-            createdAt: data?.createdAt || 0,
-          }))
+          .filter(([, data]) => data?.role !== 'parent')
+          .map(([uid, data]) => {
+            const resolvedDesig = resolveEntryDesignation(data);
+            return {
+              uid,
+              name: data?.name || 'Unnamed Staff',
+              email: data?.email || '',
+              subject: data?.subject || 'Teaching Staff',
+              role: data?.role || 'teacher',
+              designation: resolvedDesig,
+              adminDesignation: data?.adminDesignation,
+              teacherType: data?.teacherType,
+              wing: (data?.wing as SchoolWing) || 'all',
+              approved: data?.approved === true,
+              schoolId: data?.schoolId || 'default',
+              schoolName: data?.schoolName || '',
+              createdAt: data?.createdAt || 0,
+            };
+          })
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
         setStaffList(entries);
+        setSelectedDesignations((prev) => {
+          const next = { ...prev };
+          for (const e of entries) {
+            if (!next[e.uid]) next[e.uid] = e.designation || 'subject_teacher';
+          }
+          return next;
+        });
+        setSelectedWings((prev) => {
+          const next = { ...prev };
+          for (const e of entries) {
+            if (!next[e.uid]) next[e.uid] = e.wing || 'all';
+          }
+          return next;
+        });
         setLoading(false);
       },
       (err) => {
@@ -70,7 +126,7 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
   const visibleStaffList = useMemo(() => {
     if (isOwner || currentUser?.isOwner) return staffList;
     return staffList.filter(
-      (s) => s.schoolId === activeSchoolId || (!s.schoolId || s.schoolId === 'default')
+      (s) => s.schoolId === activeSchoolId || !s.schoolId || s.schoolId === 'default'
     );
   }, [staffList, isOwner, currentUser?.isOwner, activeSchoolId]);
 
@@ -78,11 +134,11 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
     if (entry.schoolName) return entry.schoolName;
     const matched = schools.find((sch) => sch.id === entry.schoolId);
     if (matched) return matched.name;
-    if (!entry.schoolId || entry.schoolId === 'default') return schoolProfile?.name || 'Primary School';
+    if (!entry.schoolId || entry.schoolId === 'default') return schoolProfile?.name || 'Mwivona Comprehensive School';
     return entry.schoolId;
   };
 
-  const syncTeacherToRegistry = (staff: StaffUserEntry) => {
+  const syncTeacherToRegistry = (staff: StaffUserEntry, designation: StaffDesignation, wing: SchoolWing) => {
     const emailNorm = (staff.email || '').trim().toLowerCase();
     const alreadyExists = teachers.some(
       (t) =>
@@ -96,32 +152,53 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const mappedTeacherType =
+      designation === 'class_teacher' || designation === 'senior_teacher' || designation === 'guidance_counseling'
+        ? designation
+        : 'subject_teacher';
+
     addTeacher({
-      name: staff.name || 'Approved Teacher',
+      name: staff.name || 'Approved Staff',
       phone: '0700000000',
       nationalOrStaffId: `STAFF-${staff.uid.slice(0, 6).toUpperCase()}`,
       email: staff.email || '',
-      teacherType: 'subject_teacher',
+      teacherType: mappedTeacherType as any,
+      wing,
       registeredSubjects: subjectsList.length > 0 ? subjectsList : ['General'],
-      department: staff.subject || 'Academic Faculty',
+      department:
+        DESIGNATION_OPTIONS.find((d) => d.value === designation)?.label || staff.subject || 'Academic Faculty',
       schoolId: staff.schoolId && staff.schoolId !== 'default' ? staff.schoolId : activeSchoolId,
     });
   };
 
   if (!isOpen) return null;
 
-  const handleApprove = async (staff: StaffUserEntry, roleOverride?: 'teacher' | 'admin') => {
-    const targetRole = roleOverride || (staff.role === 'admin' ? 'admin' : 'teacher');
+  const handleSaveAndApprove = async (staff: StaffUserEntry) => {
+    const chosenDesignation = selectedDesignations[staff.uid] || staff.designation || 'subject_teacher';
+    const chosenWing = selectedWings[staff.uid] || staff.wing || 'all';
+
+    const baseRole: 'admin' | 'teacher' | 'bursar' =
+      chosenDesignation === 'bursar'
+        ? 'bursar'
+        : ['hoi', 'deputy_hoi', 'senior_teacher', 'exam_council', 'guidance_counseling', 'registry_clerk'].includes(chosenDesignation)
+          ? 'admin'
+          : 'teacher';
+
     setBusyUid(staff.uid);
     setActionError(null);
     try {
       await update(ref(rtdb, `users/${staff.uid}`), {
         approved: true,
-        role: targetRole,
+        role: baseRole,
+        designation: chosenDesignation,
+        adminDesignation: chosenDesignation,
+        teacherType: chosenDesignation,
+        wing: chosenWing,
         schoolId: staff.schoolId && staff.schoolId !== 'default' ? staff.schoolId : activeSchoolId,
       });
-      if (targetRole === 'teacher') {
-        syncTeacherToRegistry(staff);
+
+      if (['hoi', 'deputy_hoi', 'senior_teacher', 'exam_council', 'class_teacher', 'subject_teacher', 'guidance_counseling'].includes(chosenDesignation)) {
+        syncTeacherToRegistry(staff, chosenDesignation, chosenWing);
       }
     } catch (err: any) {
       setActionError(err?.message || 'Approval failed. Check Realtime Database permissions.');
@@ -152,17 +229,17 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]"
+        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-indigo-950 text-white">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-amber-300" />
             <div>
-              <h3 className="text-sm font-bold">Staff Account Approvals</h3>
+              <h3 className="text-sm font-bold">Staff Account Approvals & TSC/MoE Role Assignment</h3>
               <p className="text-[11px] text-indigo-200">
                 {isOwner || currentUser?.isOwner
-                  ? 'App Owner View · Managing staff requests across all registered schools'
+                  ? 'App Owner View · Assign official TSC/MoE designations & school wings across all institutions'
                   : `School-Scoped Access · ${schoolProfile?.name || 'Current Institution'}`}
               </p>
             </div>
@@ -190,75 +267,119 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
               No staff access requests found for this school yet.
             </p>
           ) : (
-            visibleStaffList.map((staff) => (
-              <div
-                key={staff.uid}
-                className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold text-slate-900 truncate">
-                      {staff.name || 'Unnamed Staff'}
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
-                      {staff.role || 'teacher'}
-                    </span>
-                    {staff.approved ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        <UserCheck className="w-3 h-3" /> Approved
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                        <Clock className="w-3 h-3" /> Pending Approval
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-600 truncate">
-                    {staff.email || staff.uid} {staff.subject ? `· ${staff.subject}` : ''}
-                  </p>
-                  {(isOwner || currentUser?.isOwner) && (
-                    <p className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500">
-                      <Building2 className="w-3 h-3 text-indigo-500" />
-                      <span>{resolveSchoolLabel(staff)}</span>
-                    </p>
-                  )}
-                </div>
+            visibleStaffList.map((staff) => {
+              const currentDesig = selectedDesignations[staff.uid] || staff.designation || 'subject_teacher';
+              const currentWing = selectedWings[staff.uid] || staff.wing || 'all';
+              const desigLabel =
+                DESIGNATION_OPTIONS.find((o) => o.value === (staff.designation || currentDesig))?.label ||
+                staff.role ||
+                'Staff';
 
-                <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                  {!staff.approved && (
-                    <>
+              return (
+                <div
+                  key={staff.uid}
+                  className="p-4 rounded-xl border border-slate-200 bg-slate-50/80 space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-900 truncate">
+                          {staff.name || 'Unnamed Staff'}
+                        </span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                          {desigLabel}
+                        </span>
+                        {staff.approved ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                            <UserCheck className="w-3 h-3" /> Approved
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                            <Clock className="w-3 h-3" /> Pending Approval
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-600 truncate">
+                        {staff.email || staff.uid} {staff.subject ? `· ${staff.subject}` : ''}
+                      </p>
+                      {(isOwner || currentUser?.isOwner) && (
+                        <p className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                          <Building2 className="w-3 h-3 text-indigo-500" />
+                          <span>{resolveSchoolLabel(staff)}</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-200/80 items-center">
+                    <div className="sm:col-span-5">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Official TSC / MoE Role
+                      </label>
+                      <select
+                        value={currentDesig}
+                        onChange={(e) =>
+                          setSelectedDesignations((prev) => ({
+                            ...prev,
+                            [staff.uid]: e.target.value as StaffDesignation,
+                          }))
+                        }
+                        className="w-full text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        {DESIGNATION_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-4">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Assigned Wing Scope
+                      </label>
+                      <select
+                        value={currentWing}
+                        onChange={(e) =>
+                          setSelectedWings((prev) => ({
+                            ...prev,
+                            [staff.uid]: e.target.value as SchoolWing,
+                          }))
+                        }
+                        className="w-full text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        {WING_OPTIONS.map((w) => (
+                          <option key={w.value} value={w.value}>
+                            {w.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-3 flex items-end justify-end gap-1.5 sm:pt-4">
                       <button
                         type="button"
                         disabled={busyUid === staff.uid}
-                        onClick={() => handleApprove(staff, 'teacher')}
+                        onClick={() => handleSaveAndApprove(staff)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Approve Teacher</span>
+                        {staff.approved ? <Save className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                        <span>{staff.approved ? 'Update Role' : 'Approve'}</span>
                       </button>
                       <button
                         type="button"
                         disabled={busyUid === staff.uid}
-                        onClick={() => handleApprove(staff, 'admin')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                        onClick={() => handleRevokeOrReject(staff.uid, staff.approved)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold disabled:opacity-50 cursor-pointer"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Approve Admin</span>
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>{staff.approved ? 'Revoke' : 'Reject'}</span>
                       </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    disabled={busyUid === staff.uid}
-                    onClick={() => handleRevokeOrReject(staff.uid, staff.approved)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>{staff.approved ? 'Revoke' : 'Reject'}</span>
-                  </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

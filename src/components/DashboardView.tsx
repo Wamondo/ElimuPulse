@@ -2997,7 +2997,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             Welcome, {currentUser?.name}
           </h1>
           <p className="text-sm text-slate-600 mt-0.5">
-            Institutional overview: parent PII encryption, tuition billing ledgers, attendance metrics, and automated notifications.
+            {(() => {
+              const desig = currentUser?.isOwner
+                ? (currentUser.ownerDesignation || "owner")
+                : (currentUser?.adminDesignation || currentUser?.designation || (currentUser?.role === "bursar" ? "bursar" : "hoi"));
+              switch (desig) {
+                case "deputy_hoi":
+                  return "Deputy HOI Operations: faculty allocations, daily attendance compliance, learner discipline & academic broadsheets.";
+                case "senior_teacher":
+                  return `Senior Teacher (${currentUser?.wing === "junior" ? "Junior School" : currentUser?.wing === "primary" ? "Primary School" : "Comprehensive"}): curriculum delivery, schemes & rubric audits.`;
+                case "exam_council":
+                  return "Examinations Council: KPSEA/KJSEA readiness, mark submission tracking, test weightings & CBE grade analytics.";
+                case "guidance_counseling":
+                  return "Guidance & Counseling / Career: learner psychosocial welfare, absenteeism alerts & Senior School CBE career pathways.";
+                case "bursar":
+                  return "Bursar & Accounts Office: tuition billing ledgers, M-Pesa/bank reconciliation, fee arrears & automated parent reminders.";
+                case "registry_clerk":
+                  return "School Registry & Front Office: learner admissions, KEMIS/UPI verification, roll-call registers & parent contacts.";
+                default:
+                  return "Institutional overview: parent PII encryption, tuition billing ledgers, attendance metrics, and automated notifications.";
+              }
+            })()}
           </p>
         </div>
 
