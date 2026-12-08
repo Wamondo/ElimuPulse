@@ -21,7 +21,8 @@ export interface UserSession {
   idNumber: string; // National ID or Staff ID used as password
   title: string;
   isOwner?: boolean; // True for the verified application owner
-  ownerDesignation?: OwnerDesignation; // Current active responsibility for the owner
+  ownerDesignation?: OwnerDesignation;
+  adminDesignation?: OwnerDesignation; // Specific leadership role for logged-in staff // Current active responsibility for the owner
   learnerId?: string; // If role is parent, associated child ID
   parentId?: string; // If role is parent, parent profile ID
   teacherType?: TeacherType; // If role is teacher, class_teacher or subject_teacher
@@ -361,6 +362,7 @@ export interface AdminAccount {
   phone: string; // 07... or 01...
   nationalOrStaffId: string; // Used as password
   role: 'admin' | 'bursar';
+  designation?: OwnerDesignation;
   title: string;
   email: string;
   assignedDate: string;

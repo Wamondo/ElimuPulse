@@ -2961,19 +2961,38 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Role *</label>
                   <select
-                    value={adminForm.role}
+                    value={adminForm.designation || (adminForm.role === 'bursar' ? 'bursar' : 'hoi')}
                     onChange={(e) => {
-                      const r = e.target.value as 'admin' | 'bursar';
-                      setAdminForm({
-                        ...adminForm,
-                        role: r,
-                        title: r === 'admin' ? 'Head of School / Chief Principal' : 'Bursar / Financial Controller',
-                      });
+                      const val = e.target.value;
+                      if (val === 'bursar') {
+                        setAdminForm({
+                          ...adminForm,
+                          role: 'bursar',
+                          designation: undefined,
+                          title: 'Bursar / Finance Officer',
+                        });
+                      } else {
+                        const titleMap: Record<string, string> = {
+                          hoi: 'Head of Institution (HOI / Principal)',
+                          deputy_hoi: 'Deputy Head of Institution (Deputy HOI)',
+                          exam_council: 'Coordinator / Examination Council Chair',
+                          senior_teacher: 'Senior Teacher & Curriculum Lead',
+                        };
+                        setAdminForm({
+                          ...adminForm,
+                          role: 'admin',
+                          designation: val as any,
+                          title: titleMap[val] || 'School Administrator',
+                        });
+                      }
                     }}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-medium"
                   >
-                    <option value="admin">Administrator / Principal</option>
-                    <option value="bursar">Bursar / Finance</option>
+                    <option value="hoi">HOI (Head of Institution / Principal)</option>
+                    <option value="deputy_hoi">Deputy HOI (Academics & Discipline)</option>
+                    <option value="exam_council">Coordinator / Exam Council</option>
+                    <option value="senior_teacher">Senior Teacher (Curriculum & Mentorship)</option>
+                    <option value="bursar">Bursar / Finance Officer</option>
                   </select>
                 </div>
 

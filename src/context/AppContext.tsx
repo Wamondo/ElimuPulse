@@ -1333,29 +1333,31 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return {
           ...base,
           role: 'admin',
+          adminDesignation: 'hoi',
           title: 'Head of Institution (HOI) / Chief Principal',
         };
       case 'deputy_hoi':
         return {
           ...base,
           role: 'admin',
+          adminDesignation: 'deputy_hoi',
           title: 'Deputy Head of Institution (Deputy HOI) · Academics & Operations',
         };
       case 'exam_council':
         return {
           ...base,
           role: 'admin',
+          adminDesignation: 'exam_council',
           title: 'Academic Coordinator & Examination Council Chair',
         };
       case 'senior_teacher':
         return {
           ...base,
-          name: resolvedTeacherName,
-          role: 'teacher',
-          teacherType: 'class_teacher',
+          role: 'admin',
+          adminDesignation: 'senior_teacher',
           teacherGrade: resolvedRegisteredGrade,
           registeredSubjects: resolvedSubjects || ['Mathematics', 'Integrated Science', 'Pre-Technical Studies'],
-          title: `Senior Teacher & Academic Lead (${resolvedRegisteredGrade})`,
+          title: 'Senior Teacher · Curriculum & Faculty Lead',
         };
       case 'class_teacher':
         return {
@@ -1695,10 +1697,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       switchActiveSchool(targetSchool.id, true);
 
+      const inferredDesignation: OwnerDesignation =
+        matchedRegisteredAdmin.designation ||
+        (/deputy/i.test(matchedRegisteredAdmin.title)
+          ? 'deputy_hoi'
+          : /exam|council|coordinator/i.test(matchedRegisteredAdmin.title)
+          ? 'exam_council'
+          : /senior/i.test(matchedRegisteredAdmin.title)
+          ? 'senior_teacher'
+          : 'hoi');
       const session: UserSession = {
         id: `session-admin-${matchedRegisteredAdmin.id}`,
         name: matchedRegisteredAdmin.name,
         role: matchedRegisteredAdmin.role,
+        adminDesignation: matchedRegisteredAdmin.role === 'admin' ? inferredDesignation : undefined,
         email: matchedRegisteredAdmin.email,
         phone: normalizeKenyanPhone(matchedRegisteredAdmin.phone),
         idNumber: matchedRegisteredAdmin.nationalOrStaffId,

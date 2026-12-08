@@ -247,6 +247,7 @@ const MainLayout: React.FC = () => {
 
             {/* Clean Module Buttons Grid */}
             {(() => {
+              const activeDesignation = currentUser?.ownerDesignation || currentUser?.adminDesignation;
               const modules =
                 currentUser?.role === 'parent'
                   ? [
@@ -254,6 +255,14 @@ const MainLayout: React.FC = () => {
                       { id: 'scorecards', label: 'Learner Score Card', desc: 'View CBC formative assessment results & term report cards', icon: FileSpreadsheet, color: 'emerald' },
                       { id: 'attendance', label: 'Attendance', desc: 'Daily school roll call & term attendance summary', icon: CalendarCheck, color: 'sky' },
                       { id: 'fees', label: 'Tuition & Receipts', desc: 'Fee balances, payment statements & M-Pesa receipts', icon: Wallet, color: 'amber' },
+                    ]
+                  : currentUser?.role === 'bursar'
+                  ? [
+                      { id: 'dashboard', label: 'Finance Dashboard', desc: 'Daily fee collections, M-Pesa reconciliation & cashflow summary', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'fees', label: 'Tuition & Fees', desc: 'Record fee payments, issue official receipts & manage fee structures', icon: Wallet, color: 'emerald' },
+                      { id: 'automated_reminders_nav', tab: 'reminders', label: 'Fee Reminders', desc: 'Send automated SMS fee balance alerts to parents', icon: Bell, color: 'amber' },
+                      { id: 'learners', label: 'Learners & Fee Balances', desc: 'Verify learner fee standing & parent contact details', icon: Users, color: 'sky' },
+                      { id: 'reports', label: 'Financial Reports', desc: 'Term revenue statements & arrears summaries', icon: BarChart3, color: 'slate' },
                     ]
                   : currentUser?.role === 'teacher'
                   ? currentUser?.teacherType === 'class_teacher'
@@ -270,6 +279,31 @@ const MainLayout: React.FC = () => {
                         { id: 'learners', label: 'Enrolled Learners', desc: 'View learners across your assigned grades', icon: Users, color: 'sky' },
                         { id: 'attendance', label: 'Attendance', desc: 'View daily class attendance records', icon: CalendarCheck, color: 'amber' },
                       ]
+                  : activeDesignation === 'deputy_hoi'
+                  ? [
+                      { id: 'dashboard', label: 'Deputy HOI Dashboard', desc: 'Daily school operations, staff coverage & learner attendance overview', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'school', label: 'Faculty & Academic Setup', desc: 'Manage teachers, grade allocations, timetables & CBC subjects', icon: Building2, color: 'violet' },
+                      { id: 'learners', label: 'Learners & Parents', desc: 'Student admissions, discipline records, streams & parent contacts', icon: Users, color: 'sky' },
+                      { id: 'attendance', label: 'Attendance & Discipline', desc: 'School-wide daily roll call monitoring & term attendance registers', icon: CalendarCheck, color: 'teal' },
+                      { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Review class broadsheets, subject scores & learner progress', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'reports', label: 'Operational Reports', desc: 'Attendance summaries, enrollment & academic performance reports', icon: BarChart3, color: 'slate' },
+                    ]
+                  : activeDesignation === 'exam_council'
+                  ? [
+                      { id: 'dashboard', label: 'Exam Council Dashboard', desc: 'Assessment submission progress, exam schedules & grade analytics', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Audit subject scoresheets, configure test weightings & publish report cards', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'school', label: 'CBC Subjects & Grades', desc: 'Configure CBC curriculum learning areas & subject teacher assignments', icon: Building2, color: 'violet' },
+                      { id: 'learners', label: 'Candidate & Learner Roll', desc: 'Verify candidate lists, UPI/admission numbers & grade cohorts', icon: Users, color: 'sky' },
+                      { id: 'reports', label: 'Academic Analysis Reports', desc: 'Mean scores, grade distributions & competency rubric analytics', icon: BarChart3, color: 'slate' },
+                    ]
+                  : activeDesignation === 'senior_teacher'
+                  ? [
+                      { id: 'dashboard', label: 'Senior Teacher Dashboard', desc: 'Curriculum delivery monitoring, faculty mentorship & academic updates', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'school', label: 'Curriculum & Faculty', desc: 'Review teacher subject allocations, grade streams & CBC learning areas', icon: Building2, color: 'violet' },
+                      { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Monitor subject assessment entries & CBC rubric standards', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'learners', label: 'Learners & Streams', desc: 'View learner enrollment across Primary and Junior School wings', icon: Users, color: 'sky' },
+                      { id: 'attendance', label: 'Attendance Overview', desc: 'Track daily class attendance and term participation', icon: CalendarCheck, color: 'teal' },
+                    ]
                   : [
                       { id: 'dashboard', label: 'Dashboard', desc: 'Institutional overview, enrollment stats, fee collection & quick actions', icon: LayoutGrid, color: 'indigo' },
                       { id: 'school', label: 'School & Academic Setup', desc: 'Academic calendar lock, school profile, faculty teachers, grades & CBC subjects', icon: Building2, color: 'violet' },

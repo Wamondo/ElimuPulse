@@ -170,6 +170,16 @@ export const Navbar: React.FC<NavbarProps> = ({
       };
     }
     if (currentUser.role === 'admin') {
+      const des = currentUser.adminDesignation;
+      if (des === 'deputy_hoi') {
+        return { department: 'Academics, Discipline & Operations', designation: 'Deputy HOI' };
+      }
+      if (des === 'exam_council') {
+        return { department: 'Examinations & Assessment Council', designation: 'Coordinator / Exam Council' };
+      }
+      if (des === 'senior_teacher') {
+        return { department: 'Curriculum & Faculty Mentorship', designation: 'Senior Teacher' };
+      }
       return {
         department: currentUser.department || 'School Administration',
         designation: 'HOI (Principal)',
