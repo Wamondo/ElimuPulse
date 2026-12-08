@@ -2255,9 +2255,9 @@ export const SchoolAcademicSetupView: React.FC = () => {
       {/* MODAL: REGISTER / EDIT TEACHER                           */}
       {/* ============================= */}
       {isTeacherModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden text-xs text-slate-900">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden text-xs text-slate-900 my-auto">
+            <div className="px-6 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
               <div className="flex items-center gap-2">
                 <Users className="w-5 h-5 text-indigo-600" />
                 <h3 className="font-bold text-sm text-slate-900">
@@ -2272,7 +2272,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveTeacher} className="p-6 space-y-4">
+            <form onSubmit={handleSaveTeacher} className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
               {teacherError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-800 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
