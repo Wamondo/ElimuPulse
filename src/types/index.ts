@@ -6,10 +6,13 @@ export type OwnerDesignation =
   | 'owner'
   | 'hoi'
   | 'deputy_hoi'
-  | 'exam_council'
   | 'senior_teacher'
+  | 'exam_council'
   | 'class_teacher'
   | 'subject_teacher'
+  | 'guidance_counseling'
+  | 'bursar'
+  | 'registry_clerk'
   | 'parent';
 
 export interface UserSession {
@@ -363,6 +366,7 @@ export interface AdminAccount {
   nationalOrStaffId: string; // Used as password
   role: 'admin' | 'bursar';
   designation?: OwnerDesignation;
+  wing?: 'Primary' | 'Junior' | 'Both'; // Wing scope for Senior Teacher / Deputy HOI
   title: string;
   email: string;
   assignedDate: string;

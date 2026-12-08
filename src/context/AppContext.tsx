@@ -1330,35 +1330,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     switch (designation) {
       case 'hoi':
-        return {
-          ...base,
-          role: 'admin',
-          adminDesignation: 'hoi',
-          title: 'Head of Institution (HOI) / Chief Principal',
-        };
+        return { ...base, role: 'admin', adminDesignation: 'hoi', wing: 'Both', title: 'Head of Institution (HOI) · TSC Appointed' };
       case 'deputy_hoi':
-        return {
-          ...base,
-          role: 'admin',
-          adminDesignation: 'deputy_hoi',
-          title: 'Deputy Head of Institution (Deputy HOI) · Academics & Operations',
-        };
-      case 'exam_council':
-        return {
-          ...base,
-          role: 'admin',
-          adminDesignation: 'exam_council',
-          title: 'Academic Coordinator & Examination Council Chair',
-        };
+        return { ...base, role: 'admin', adminDesignation: 'deputy_hoi', wing: 'Both', title: 'Deputy Head of Institution (Deputy HOI) · Academics & Discipline' };
       case 'senior_teacher':
         return {
           ...base,
           role: 'admin',
           adminDesignation: 'senior_teacher',
+          wing: resolvedOwnerTeacher?.wing || 'Junior',
           teacherGrade: resolvedRegisteredGrade,
           registeredSubjects: resolvedSubjects || ['Mathematics', 'Integrated Science', 'Pre-Technical Studies'],
-          title: 'Senior Teacher · Curriculum & Faculty Lead',
+          title: `Senior Teacher (${resolvedOwnerTeacher?.wing || 'Junior'} Wing) · TSC Grade C4/C5`,
         };
+      case 'exam_council':
+        return { ...base, role: 'admin', adminDesignation: 'exam_council', wing: 'Both', title: 'Examinations Officer & Exam Council Chair (KPSEA / KJSEA)' };
       case 'class_teacher':
         return {
           ...base,
@@ -1366,6 +1352,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           role: 'teacher',
           teacherType: 'class_teacher',
           teacherGrade: resolvedRegisteredGrade,
+          wing: resolvedOwnerTeacher?.wing || 'Junior',
           registeredSubjects: resolvedSubjects || ['Mathematics', 'Creative Arts and Sports'],
           title: `Class Teacher · ${resolvedRegisteredGrade} (${resolvedSch.name})`,
         };
@@ -1376,24 +1363,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           role: 'teacher',
           teacherType: 'subject_teacher',
           teacherGrade: resolvedOwnerTeacher?.assignedGrade || ownerTeacherInfo.assignedGrade,
+          wing: resolvedOwnerTeacher?.wing || 'Junior',
           registeredSubjects: resolvedSubjects || ['Mathematics', 'Integrated Science'],
           title: `Subject Teacher (${(resolvedSubjects || ['Mathematics', 'Integrated Science']).join(', ')}) · ${resolvedSch.name}`,
         };
+      case 'guidance_counseling':
+        return { ...base, role: 'admin', adminDesignation: 'guidance_counseling', wing: 'Both', title: 'Guidance & Counseling / Senior School Career Teacher' };
+      case 'bursar':
+        return { ...base, role: 'bursar', adminDesignation: 'bursar', wing: 'Both', title: 'School Bursar / Accounts Clerk (BoM / MoE)' };
+      case 'registry_clerk':
+        return { ...base, role: 'admin', adminDesignation: 'registry_clerk', wing: 'Both', title: 'School Secretary / KEMIS Registry Clerk' };
       case 'parent':
-        return {
-          ...base,
-          role: 'parent',
-          parentId: 'par-1',
-          learnerId: 'stu-1',
-          title: 'Parent / Guardian of Liam Mwangi (Grade 7A)',
-        };
+        return { ...base, role: 'parent', parentId: 'par-1', learnerId: 'stu-1', title: 'Parent / Guardian Portal' };
       case 'owner':
       default:
-        return {
-          ...base,
-          role: 'admin',
-          title: 'App Owner & School Director (Master Executive)',
-        };
+        return { ...base, role: 'admin', wing: 'Both', title: 'App Owner & School Director (Master Executive)' };
     }
   };
 
@@ -1699,18 +1683,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       const inferredDesignation: OwnerDesignation =
         matchedRegisteredAdmin.designation ||
-        (/deputy/i.test(matchedRegisteredAdmin.title)
+        (matchedRegisteredAdmin.role === 'bursar'
+          ? 'bursar'
+          : /deputy/i.test(matchedRegisteredAdmin.title)
           ? 'deputy_hoi'
           : /exam|council|coordinator/i.test(matchedRegisteredAdmin.title)
           ? 'exam_council'
           : /senior/i.test(matchedRegisteredAdmin.title)
           ? 'senior_teacher'
+          : /guidance|counsel|career/i.test(matchedRegisteredAdmin.title)
+          ? 'guidance_counseling'
+          : /secretary|registry|clerk|kemis/i.test(matchedRegisteredAdmin.title)
+          ? 'registry_clerk'
           : 'hoi');
       const session: UserSession = {
         id: `session-admin-${matchedRegisteredAdmin.id}`,
         name: matchedRegisteredAdmin.name,
-        role: matchedRegisteredAdmin.role,
-        adminDesignation: matchedRegisteredAdmin.role === 'admin' ? inferredDesignation : undefined,
+        role: inferredDesignation === 'bursar' ? 'bursar' : 'admin',
+        adminDesignation: inferredDesignation,
+        wing: matchedRegisteredAdmin.wing || 'Both',
         email: matchedRegisteredAdmin.email,
         phone: normalizeKenyanPhone(matchedRegisteredAdmin.phone),
         idNumber: matchedRegisteredAdmin.nationalOrStaffId,

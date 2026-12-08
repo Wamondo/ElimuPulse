@@ -2963,36 +2963,32 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   <select
                     value={adminForm.designation || (adminForm.role === 'bursar' ? 'bursar' : 'hoi')}
                     onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === 'bursar') {
-                        setAdminForm({
-                          ...adminForm,
-                          role: 'bursar',
-                          designation: undefined,
-                          title: 'Bursar / Finance Officer',
-                        });
-                      } else {
-                        const titleMap: Record<string, string> = {
-                          hoi: 'Head of Institution (HOI / Principal)',
-                          deputy_hoi: 'Deputy Head of Institution (Deputy HOI)',
-                          exam_council: 'Coordinator / Examination Council Chair',
-                          senior_teacher: 'Senior Teacher & Curriculum Lead',
-                        };
-                        setAdminForm({
-                          ...adminForm,
-                          role: 'admin',
-                          designation: val as any,
-                          title: titleMap[val] || 'School Administrator',
-                        });
-                      }
+                      const val = e.target.value as any;
+                      const titleMap: Record<string, string> = {
+                        hoi: 'Head of Institution (HOI) · TSC Appointed',
+                        deputy_hoi: 'Deputy Head of Institution (Deputy HOI)',
+                        senior_teacher: 'Senior Teacher (TSC Grade C4/C5)',
+                        exam_council: 'Examinations Officer & Exam Council Chair',
+                        guidance_counseling: 'Guidance & Counseling / Career Teacher',
+                        bursar: 'School Bursar / Accounts Clerk',
+                        registry_clerk: 'School Secretary / KEMIS Registry Clerk',
+                      };
+                      setAdminForm({
+                        ...adminForm,
+                        role: val === 'bursar' ? 'bursar' : 'admin',
+                        designation: val,
+                        title: titleMap[val] || 'School Officer',
+                      });
                     }}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-medium"
                   >
                     <option value="hoi">HOI (Head of Institution / Principal)</option>
                     <option value="deputy_hoi">Deputy HOI (Academics & Discipline)</option>
-                    <option value="exam_council">Coordinator / Exam Council</option>
-                    <option value="senior_teacher">Senior Teacher (Curriculum & Mentorship)</option>
-                    <option value="bursar">Bursar / Finance Officer</option>
+                    <option value="senior_teacher">Senior Teacher (Wing Curriculum & Mentorship)</option>
+                    <option value="exam_council">Examinations Officer / Exam Council (KPSEA/KJSEA)</option>
+                    <option value="guidance_counseling">Guidance &amp; Counseling / Career Teacher</option>
+                    <option value="bursar">Bursar / Accounts Clerk (Finance)</option>
+                    <option value="registry_clerk">School Secretary / KEMIS Registry Clerk</option>
                   </select>
                 </div>
 
@@ -3001,12 +2997,25 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Chief Principal"
+                    placeholder="e.g. Deputy HOI"
                     value={adminForm.title}
                     onChange={(e) => setAdminForm({ ...adminForm, title: e.target.value })}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Assigned Institutional Wing Scope</label>
+                <select
+                  value={adminForm.wing || 'Both'}
+                  onChange={(e) => setAdminForm({ ...adminForm, wing: e.target.value as 'Primary' | 'Junior' | 'Both' })}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-medium"
+                >
+                  <option value="Both">Both Wings (Comprehensive School · Grades 1–9)</option>
+                  <option value="Primary">{schoolForm.primaryWingName || 'Primary Wing'} Only (Grades 1–6)</option>
+                  <option value="Junior">{schoolForm.juniorWingName || 'Junior School Wing'} Only (Grades 7–9)</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

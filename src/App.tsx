@@ -251,68 +251,82 @@ const MainLayout: React.FC = () => {
               const modules =
                 currentUser?.role === 'parent'
                   ? [
-                      { id: 'dashboard', label: 'Learner Dashboard', desc: 'Overview of learner progress, announcements & school status', icon: LayoutGrid, color: 'indigo' },
-                      { id: 'scorecards', label: 'Learner Score Card', desc: 'View CBC formative assessment results & term report cards', icon: FileSpreadsheet, color: 'emerald' },
+                      { id: 'dashboard', label: 'Learner Dashboard', desc: 'Overview of child progress, announcements & school status', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'scorecards', label: 'Learner Score Card', desc: 'View CBC formative/summative results & term report cards', icon: FileSpreadsheet, color: 'emerald' },
                       { id: 'attendance', label: 'Attendance', desc: 'Daily school roll call & term attendance summary', icon: CalendarCheck, color: 'sky' },
                       { id: 'fees', label: 'Tuition & Receipts', desc: 'Fee balances, payment statements & M-Pesa receipts', icon: Wallet, color: 'amber' },
                     ]
-                  : currentUser?.role === 'bursar'
+                  : currentUser?.role === 'bursar' || activeDesignation === 'bursar'
                   ? [
                       { id: 'dashboard', label: 'Finance Dashboard', desc: 'Daily fee collections, M-Pesa reconciliation & cashflow summary', icon: LayoutGrid, color: 'indigo' },
-                      { id: 'fees', label: 'Tuition & Fees', desc: 'Record fee payments, issue official receipts & manage fee structures', icon: Wallet, color: 'emerald' },
-                      { id: 'automated_reminders_nav', tab: 'reminders', label: 'Fee Reminders', desc: 'Send automated SMS fee balance alerts to parents', icon: Bell, color: 'amber' },
-                      { id: 'learners', label: 'Learners & Fee Balances', desc: 'Verify learner fee standing & parent contact details', icon: Users, color: 'sky' },
-                      { id: 'reports', label: 'Financial Reports', desc: 'Term revenue statements & arrears summaries', icon: BarChart3, color: 'slate' },
+                      { id: 'fees', label: 'Tuition & Fees', desc: 'Set fee structures, record M-Pesa/bank payments & issue official receipts', icon: Wallet, color: 'emerald' },
+                      { id: 'automated_reminders_nav', tab: 'reminders', label: 'Automated Fee Reminders', desc: 'Dispatch SMS fee balance alerts to parents', icon: Bell, color: 'amber' },
+                      { id: 'learners', label: 'Learners & Fee Balances', desc: 'Verify learner fee standing & parent contact directory', icon: Users, color: 'sky' },
+                      { id: 'reports', label: 'Financial Reports', desc: 'Term revenue statements, arrears summaries & audit exports', icon: BarChart3, color: 'slate' },
+                    ]
+                  : activeDesignation === 'registry_clerk'
+                  ? [
+                      { id: 'dashboard', label: 'Registry Dashboard', desc: 'Enrollment counts, front-office admissions & KEMIS readiness', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'learners', label: 'Learners & Parents (KEMIS)', desc: 'Register new admissions, UPI numbers & parent contact records', icon: Users, color: 'sky' },
+                      { id: 'attendance', label: 'Attendance Registers', desc: 'View and print official class roll-call & term registers', icon: CalendarCheck, color: 'teal' },
+                      { id: 'school', label: 'School Profile & Directory', desc: 'View official MoE/KNEC codes, grades & faculty directory', icon: Building2, color: 'violet' },
+                    ]
+                  : activeDesignation === 'guidance_counseling'
+                  ? [
+                      { id: 'dashboard', label: 'Welfare & Career Dashboard', desc: 'Learner psychosocial support, absenteeism alerts & career pathways', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'learners', label: 'Learners & Welfare Profiles', desc: 'Monitor student welfare notes, medical alerts & guardian contacts', icon: Users, color: 'sky' },
+                      { id: 'attendance', label: 'Attendance & Welfare Trends', desc: 'Identify chronic absenteeism & pastoral follow-up cases', icon: CalendarCheck, color: 'teal' },
+                      { id: 'reports', label: 'Academic & Pathway Reports', desc: 'Analyze learner strengths for Senior School STEM, Social Sciences & Arts pathways', icon: BarChart3, color: 'rose' },
                     ]
                   : currentUser?.role === 'teacher'
                   ? currentUser?.teacherType === 'class_teacher'
                     ? [
-                        { id: 'dashboard', label: `Dashboard (${currentUser?.teacherGrade || 'Class'})`, desc: 'Class overview, daily tasks & teaching schedule', icon: LayoutGrid, color: 'indigo' },
+                        { id: 'dashboard', label: `Class Dashboard (${currentUser?.teacherGrade || 'Class'})`, desc: 'Class overview, daily tasks & teaching schedule', icon: LayoutGrid, color: 'indigo' },
                         { id: 'learners', label: `Class Learners (${currentUser?.teacherGrade || 'Class'})`, desc: 'Manage learner profiles, admission numbers & parent contacts', icon: Users, color: 'sky' },
-                        { id: 'attendance', label: `Roll Call (${currentUser?.teacherGrade || 'Class'})`, desc: 'Mark daily learner attendance & view term register', icon: CalendarCheck, color: 'emerald' },
-                        { id: 'scorecards', label: 'Class Broadsheet & Scores', desc: 'Enter subject marks, generate class broadsheets & report cards', icon: FileSpreadsheet, color: 'violet' },
-                        { id: 'fees', label: 'Class Fees Standing', desc: 'Check learner fee balances & payment clearance', icon: Wallet, color: 'amber' },
+                        { id: 'attendance', label: `Daily Roll Call (${currentUser?.teacherGrade || 'Class'})`, desc: 'Mark morning/afternoon attendance & view term register', icon: CalendarCheck, color: 'emerald' },
+                        { id: 'scorecards', label: 'Class Broadsheet & Scores', desc: 'Compile class broadsheets, subject scores & holistic remarks', icon: FileSpreadsheet, color: 'violet' },
+                        { id: 'fees', label: 'Class Fees Standing', desc: 'View learner fee balances & payment clearance (read-only)', icon: Wallet, color: 'amber' },
                       ]
                     : [
-                        { id: 'dashboard', label: 'Teacher Dashboard', desc: 'Overview of assigned learning areas & school updates', icon: LayoutGrid, color: 'indigo' },
-                        { id: 'scorecards', label: 'Subject Scoresheet', desc: 'Enter assessment scores & CBC competency rubrics', icon: FileSpreadsheet, color: 'emerald' },
+                        { id: 'dashboard', label: 'Teacher Dashboard', desc: 'Overview of assigned CBC learning areas & school updates', icon: LayoutGrid, color: 'indigo' },
+                        { id: 'scorecards', label: 'Subject Scoresheet', desc: 'Enter formative/summative marks & CBC rubrics (EE1–BE2)', icon: FileSpreadsheet, color: 'emerald' },
                         { id: 'learners', label: 'Enrolled Learners', desc: 'View learners across your assigned grades', icon: Users, color: 'sky' },
                         { id: 'attendance', label: 'Attendance', desc: 'View daily class attendance records', icon: CalendarCheck, color: 'amber' },
                       ]
                   : activeDesignation === 'deputy_hoi'
                   ? [
-                      { id: 'dashboard', label: 'Deputy HOI Dashboard', desc: 'Daily school operations, staff coverage & learner attendance overview', icon: LayoutGrid, color: 'indigo' },
-                      { id: 'school', label: 'Faculty & Academic Setup', desc: 'Manage teachers, grade allocations, timetables & CBC subjects', icon: Building2, color: 'violet' },
+                      { id: 'dashboard', label: 'Deputy HOI Dashboard', desc: 'Daily school operations, staff coverage, discipline & attendance overview', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'school', label: 'Faculty & Academic Setup', desc: 'Manage teacher allocations, grade streams & CBC learning areas', icon: Building2, color: 'violet' },
                       { id: 'learners', label: 'Learners & Parents', desc: 'Student admissions, discipline records, streams & parent contacts', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance & Discipline', desc: 'School-wide daily roll call monitoring & term attendance registers', icon: CalendarCheck, color: 'teal' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Review class broadsheets, subject scores & learner progress', icon: FileSpreadsheet, color: 'rose' },
                       { id: 'reports', label: 'Operational Reports', desc: 'Attendance summaries, enrollment & academic performance reports', icon: BarChart3, color: 'slate' },
                     ]
-                  : activeDesignation === 'exam_council'
-                  ? [
-                      { id: 'dashboard', label: 'Exam Council Dashboard', desc: 'Assessment submission progress, exam schedules & grade analytics', icon: LayoutGrid, color: 'indigo' },
-                      { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Audit subject scoresheets, configure test weightings & publish report cards', icon: FileSpreadsheet, color: 'rose' },
-                      { id: 'school', label: 'CBC Subjects & Grades', desc: 'Configure CBC curriculum learning areas & subject teacher assignments', icon: Building2, color: 'violet' },
-                      { id: 'learners', label: 'Candidate & Learner Roll', desc: 'Verify candidate lists, UPI/admission numbers & grade cohorts', icon: Users, color: 'sky' },
-                      { id: 'reports', label: 'Academic Analysis Reports', desc: 'Mean scores, grade distributions & competency rubric analytics', icon: BarChart3, color: 'slate' },
-                    ]
                   : activeDesignation === 'senior_teacher'
                   ? [
-                      { id: 'dashboard', label: 'Senior Teacher Dashboard', desc: 'Curriculum delivery monitoring, faculty mentorship & academic updates', icon: LayoutGrid, color: 'indigo' },
-                      { id: 'school', label: 'Curriculum & Faculty', desc: 'Review teacher subject allocations, grade streams & CBC learning areas', icon: Building2, color: 'violet' },
-                      { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Monitor subject assessment entries & CBC rubric standards', icon: FileSpreadsheet, color: 'rose' },
-                      { id: 'learners', label: 'Learners & Streams', desc: 'View learner enrollment across Primary and Junior School wings', icon: Users, color: 'sky' },
-                      { id: 'attendance', label: 'Attendance Overview', desc: 'Track daily class attendance and term participation', icon: CalendarCheck, color: 'teal' },
+                      { id: 'dashboard', label: `Senior Teacher Dashboard (${currentUser?.wing || 'Wing'})`, desc: 'Curriculum delivery monitoring, faculty mentorship & wing updates', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'school', label: 'Curriculum & Faculty', desc: 'Monitor schemes, teacher subject allocations & CBC learning areas', icon: Building2, color: 'violet' },
+                      { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Audit subject assessment entries & CBC competency rubrics', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'learners', label: 'Learners & Streams', desc: 'View learner enrollment across assigned wing streams', icon: Users, color: 'sky' },
+                      { id: 'attendance', label: 'Attendance Overview', desc: 'Track daily class attendance & term participation', icon: CalendarCheck, color: 'teal' },
+                    ]
+                  : activeDesignation === 'exam_council'
+                  ? [
+                      { id: 'dashboard', label: 'Exam Council Dashboard', desc: 'KPSEA/KJSEA readiness, mark submission progress & grade analytics', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Configure test weightings (Test 1–3), audit scoresheets & publish report cards', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'school', label: 'CBC Subjects & Grades', desc: 'Configure CBC curriculum learning areas & subject examiners', icon: Building2, color: 'violet' },
+                      { id: 'learners', label: 'Candidate & Learner Roll', desc: 'Verify candidate lists, UPI/admission numbers & grade cohorts', icon: Users, color: 'sky' },
+                      { id: 'reports', label: 'Academic Analysis Reports', desc: 'Mean scores, grade distributions & CBC rubric analytics', icon: BarChart3, color: 'slate' },
                     ]
                   : [
                       { id: 'dashboard', label: 'Dashboard', desc: 'Institutional overview, enrollment stats, fee collection & quick actions', icon: LayoutGrid, color: 'indigo' },
-                      { id: 'school', label: 'School & Academic Setup', desc: 'Academic calendar lock, school profile, faculty teachers, grades & CBC subjects', icon: Building2, color: 'violet' },
+                      { id: 'school', label: 'School & Academic Setup', desc: 'Academic calendar lock, school profile, TSC staff accounts, grades & CBC subjects', icon: Building2, color: 'violet' },
                       { id: 'learners', label: 'Learners & Parents', desc: 'Student admissions, parent directory, streams & learner records', icon: Users, color: 'sky' },
                       { id: 'fees', label: 'Tuition & Fees', desc: 'Fee structures, M-Pesa & bank payments, balances & official receipts', icon: Wallet, color: 'emerald' },
                       { id: 'automated_reminders_nav', tab: 'reminders', label: 'Automated Reminders', desc: 'SMS fee reminders, exam alerts & parent broadcast messages', icon: Bell, color: 'amber' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Subject scoresheets, grade broadsheets & printable CBC scorecards', icon: FileSpreadsheet, color: 'rose' },
                       { id: 'attendance', label: 'Attendance', desc: 'Daily roll call, term attendance registers & interruption snapshots', icon: CalendarCheck, color: 'teal' },
-                      { id: 'reports', label: 'Monthly Reports', desc: 'Financial summaries, attendance analytics & Ministry compliance reports', icon: BarChart3, color: 'slate' },
+                      { id: 'reports', label: 'Monthly Reports', desc: 'Financial summaries, attendance analytics & Ministry/KEMIS compliance reports', icon: BarChart3, color: 'slate' },
                     ];
 
               return (

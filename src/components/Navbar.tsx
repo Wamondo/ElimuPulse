@@ -171,25 +171,15 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
     if (currentUser.role === 'admin') {
       const des = currentUser.adminDesignation;
-      if (des === 'deputy_hoi') {
-        return { department: 'Academics, Discipline & Operations', designation: 'Deputy HOI' };
-      }
-      if (des === 'exam_council') {
-        return { department: 'Examinations & Assessment Council', designation: 'Coordinator / Exam Council' };
-      }
-      if (des === 'senior_teacher') {
-        return { department: 'Curriculum & Faculty Mentorship', designation: 'Senior Teacher' };
-      }
-      return {
-        department: currentUser.department || 'School Administration',
-        designation: 'HOI (Principal)',
-      };
+      if (des === 'deputy_hoi') return { department: 'Academics, Discipline & Operations', designation: 'Deputy HOI' };
+      if (des === 'senior_teacher') return { department: `Curriculum & Mentorship (${currentUser.wing || 'Both'} Wing)`, designation: 'Senior Teacher' };
+      if (des === 'exam_council') return { department: 'Examinations & KNEC Assessment Council', designation: 'Exam Officer / Council' };
+      if (des === 'guidance_counseling') return { department: 'Learner Welfare & Career Guidance', designation: 'Guidance & Career Teacher' };
+      if (des === 'registry_clerk') return { department: 'Front Office & KEMIS Registry', designation: 'School Secretary / Clerk' };
+      return { department: currentUser.department || 'Institutional Leadership & Governance', designation: 'HOI (Head of Institution)' };
     }
     if (currentUser.role === 'bursar') {
-      return {
-        department: 'Finance & Accounts',
-        designation: 'Bursar / Finance Officer',
-      };
+      return { department: 'Finance, Bursary & Accounts', designation: 'Bursar / Accounts Clerk' };
     }
     return null;
   }, [currentUser, teachers, ownerRegisteredGrade]);
@@ -241,83 +231,33 @@ export const Navbar: React.FC<NavbarProps> = ({
     icon: React.ComponentType<{ className?: string }>;
     badge: string;
   }[] = [
-    {
-      id: 'owner',
-      label: 'App Owner & Director',
-      description: 'Master control, persistent storage, security audit & institutional settings',
-      icon: Crown,
-      badge: 'Super Admin',
-    },
-    {
-      id: 'hoi',
-      label: 'HOI (Head of Institution)',
-      description: 'Overall school oversight, principal remarks & institutional governance',
-      icon: Award,
-      badge: 'HOI / Principal',
-    },
-    {
-      id: 'deputy_hoi',
-      label: 'Deputy HOI',
-      description: 'Academic coordination, discipline & student attendance oversight',
-      icon: Award,
-      badge: 'Deputy HOI',
-    },
-    {
-      id: 'exam_council',
-      label: 'Coordinator / Exam Council',
-      description: 'Examination council oversight, grade broadsheets & academic standards',
-      icon: Award,
-      badge: 'Exam Council',
-    },
-    {
-      id: 'senior_teacher',
-      label: 'Senior Teacher',
-      description: 'Senior faculty lead, curriculum monitoring & staff mentorship',
-      icon: GraduationCap,
-      badge: 'Senior Faculty',
-    },
-    {
-      id: 'class_teacher',
-      label: `Class Teacher (${ownerRegisteredGrade})`,
-      description: 'Daily roll call, conduct remarks, class fees standing & scorecards',
-      icon: Users,
-      badge: 'Class Teacher',
-    },
-    {
-      id: 'subject_teacher',
-      label: 'Teacher / Subject Teacher',
-      description: 'Enter subject assessments, custom test marks & CBC rubrics',
-      icon: BookOpen,
-      badge: 'Subject Teacher',
-    },
-    {
-      id: 'parent',
-      label: 'Parent / Guardian Portal',
-      description: 'Live parent portal: track child attendance, score card, fees & M-Pesa',
-      icon: User,
-      badge: 'Parent Portal',
-    },
+    { id: 'owner', label: 'App Owner & Director', description: 'Master executive control, institutional locks, backups & security audit', icon: Crown, badge: 'Master Executive' },
+    { id: 'hoi', label: 'Head of Institution (HOI)', description: 'TSC Chief Principal: staff approvals, TPAD oversight, finance & MoE reports', icon: Shield, badge: 'TSC HOI' },
+    { id: 'deputy_hoi', label: 'Deputy HOI', description: 'Academics, master timetable, discipline & daily attendance operations', icon: Shield, badge: 'TSC Deputy HOI' },
+    { id: 'senior_teacher', label: 'Senior Teacher (Wing Lead)', description: 'Curriculum monitoring, schemes of work & faculty mentorship (Grade C4/C5)', icon: GraduationCap, badge: 'Senior Teacher' },
+    { id: 'exam_council', label: 'Exam Officer / Exam Council', description: 'KPSEA/KJSEA coordination, test weightings, broadsheets & report cards', icon: Award, badge: 'Exam Council' },
+    { id: 'class_teacher', label: 'Class Teacher', description: 'Daily roll call, class learners, broadsheet & holistic report remarks', icon: Users, badge: 'Class Teacher' },
+    { id: 'subject_teacher', label: 'Subject Teacher', description: 'Enter formative/summative marks & CBC rubrics (EE1–BE2) for assigned areas', icon: BookOpen, badge: 'Subject Teacher' },
+    { id: 'guidance_counseling', label: 'Guidance & Counseling / Career', description: 'Learner psychosocial welfare, attendance trends & Senior School pathways', icon: Users, badge: 'Guidance & Career' },
+    { id: 'bursar', label: 'Bursar / Accounts Clerk', description: 'Tuition structures, M-Pesa/bank receipts, fee arrears & SMS reminders', icon: Shield, badge: 'Finance / Bursar' },
+    { id: 'registry_clerk', label: 'School Secretary / Registry', description: 'Front-office admissions, KEMIS learner registers & parent directory', icon: Building, badge: 'KEMIS Registry' },
+    { id: 'parent', label: 'Parent / Guardian Portal', description: 'Family view: child CBC scorecard, daily attendance & M-Pesa fee receipts', icon: User, badge: 'Parent Portal' },
   ];
 
   function getOwnerDesignationLabel(user: UserSession): string {
     switch (user.ownerDesignation) {
-      case 'hoi':
-        return 'HOI (Principal)';
-      case 'deputy_hoi':
-        return 'Deputy HOI';
-      case 'exam_council':
-        return 'Coordinator / Exam Council';
-      case 'senior_teacher':
-        return 'Senior Teacher';
-      case 'class_teacher':
-        return `Class Teacher (${user.teacherGrade || ownerRegisteredGrade})`;
-      case 'subject_teacher':
-        return 'Subject Teacher';
-      case 'parent':
-        return 'Parent Portal';
+      case 'hoi': return 'HOI (Head of Institution)';
+      case 'deputy_hoi': return 'Deputy HOI';
+      case 'senior_teacher': return `Senior Teacher (${user.wing || 'Wing'})`;
+      case 'exam_council': return 'Exam Officer / Council';
+      case 'class_teacher': return `Class Teacher (${user.teacherGrade || ownerRegisteredGrade})`;
+      case 'subject_teacher': return 'Subject Teacher';
+      case 'guidance_counseling': return 'Guidance & Counseling';
+      case 'bursar': return 'Bursar / Accounts';
+      case 'registry_clerk': return 'Secretary / Registry';
+      case 'parent': return 'Parent Portal';
       case 'owner':
-      default:
-        return 'App Owner & Director';
+      default: return 'App Owner & Director';
     }
   };
 
