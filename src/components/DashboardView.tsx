@@ -147,7 +147,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenAddLearner,
 }) => {
   const [teacherWorkspaceMode, setTeacherWorkspaceMode] = useState<'assessments' | 'assignments'>('assessments');
-  const {
+  const { 
     learners,
     parents,
     feeStructures,
@@ -162,7 +162,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     subjects,
     teachers,
     adminAccounts,
-  } = useApp();
+   } = useApp();
+  const canViewFinance = Boolean(currentUser?.isOwner || currentUser?.role === 'bursar' || (currentUser?.ownerDesignation || currentUser?.adminDesignation) === 'hoi' || (currentUser?.ownerDesignation || currentUser?.adminDesignation) === 'bursar');
 
   const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
   const [subjectAssignments, setSubjectAssignments] = useState<LearningAreaAssignmentItem[]>(() =>
@@ -3003,9 +3004,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           const effectiveDesignation = currentUser?.isOwner
     ? (currentUser.ownerDesignation || 'owner')
     : (currentUser?.adminDesignation || (currentUser?.role === 'bursar' ? 'bursar' : 'hoi'));
-  const canViewFinance =
-    currentUser?.role === 'bursar' ||
-    ['owner', 'hoi', 'bursar'].includes(effectiveDesignation);
 
       {/* Primary Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
