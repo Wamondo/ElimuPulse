@@ -129,7 +129,11 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
     return localStorage.getItem('academias_learner_search') || '';
   });
   const [selectedGrade, setSelectedGrade] = useState('all');
-  const [wingFilter, setWingFilter] = useState<'all' | 'junior' | 'primary'>('all');
+  const assignedWing = currentUser?.wing === 'Primary' ? 'primary' : currentUser?.wing === 'Junior' ? 'junior' : 'all';
+  const [wingFilter, setWingFilter] = useState<'all' | 'junior' | 'primary'>(assignedWing);
+  React.useEffect(() => {
+    setWingFilter(assignedWing);
+  }, [assignedWing]);
   const [activeLearnerDetail, setActiveLearnerDetail] = useState<LearnerRecord | null>(null);
   const [isBulkOnboardOpen, setIsBulkOnboardOpen] = useState(false);
   const [onboardSuccessNotice, setOnboardSuccessNotice] = useState<string | null>(null);
@@ -184,8 +188,14 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
         });
       }
     }
+    if (assignedWing === 'junior') {
+      return learners.filter((l) => isLearnerJunior(l));
+    }
+    if (assignedWing === 'primary') {
+      return learners.filter((l) => !isLearnerJunior(l));
+    }
     return learners;
-  }, [currentUser, learners, scoreCards]);
+  }, [currentUser, learners, scoreCards, assignedWing]);
 
   const grades = React.useMemo(() => {
     const set = new Set<string>();

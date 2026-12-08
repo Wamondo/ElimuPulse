@@ -58,7 +58,11 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
     teachers,
   } = useApp();
 
-  const [wingFilter, setWingFilter] = useState<'all' | 'junior' | 'primary'>('all');
+  const assignedWing = currentUser?.wing === 'Primary' ? 'primary' : currentUser?.wing === 'Junior' ? 'junior' : 'all';
+  const [wingFilter, setWingFilter] = useState<'all' | 'junior' | 'primary'>(assignedWing);
+  React.useEffect(() => {
+    setWingFilter(assignedWing);
+  }, [assignedWing]);
 
   const isLearnerJunior = (l: { grade: string }) => {
     const g = l.grade.toLowerCase();
@@ -74,8 +78,14 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
       // Class teacher has access to all learners in their represented grade
       return learners.filter((l) => l.grade === currentUser?.teacherGrade);
     }
+    if (assignedWing === 'junior') {
+      return learners.filter((l) => isLearnerJunior(l));
+    }
+    if (assignedWing === 'primary') {
+      return learners.filter((l) => !isLearnerJunior(l));
+    }
     return learners;
-  }, [currentUser, learners]);
+  }, [currentUser, learners, assignedWing]);
 
   const displayedLearners = React.useMemo(() => {
     return accessibleLearners.filter((l) => {
