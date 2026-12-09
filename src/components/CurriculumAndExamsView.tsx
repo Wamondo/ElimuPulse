@@ -19,6 +19,7 @@ export const CurriculumAndExamsView: React.FC = () => {
     saveStrandAssessment,
     schemesOfWork,
     saveSchemeOfWork,
+    reviewSchemeOfWork,
     examSchedules,
     saveExamSchedule,
     deleteExamSchedule,
@@ -41,6 +42,10 @@ export const CurriculumAndExamsView: React.FC = () => {
   // Tab 2: Schemes of Work & Record of Work state
   const [sowGrade, setSowGrade] = useState<string>(defaultGrade);
   const [sowSubject, setSowSubject] = useState<string>(defaultSubject);
+  const [sowDocType, setSowDocType] = useState<'Scheme of Work' | 'Lesson Plan'>('Scheme of Work');
+  const [sowLessonTopic, setSowLessonTopic] = useState<string>('');
+  const [sowFilterType, setSowFilterType] = useState<'all' | 'Scheme of Work' | 'Lesson Plan' | 'pending'>('all');
+  const [reviewRemarksMap, setReviewRemarksMap] = useState<Record<string, string>>({});
   const [totalStrands, setTotalStrands] = useState<number>(4);
   const [coveredStrands, setCoveredStrands] = useState<number>(3);
   const [totalSubStrands, setTotalSubStrands] = useState<number>(14);
@@ -120,9 +125,26 @@ export const CurriculumAndExamsView: React.FC = () => {
     });
   };
 
+  const activeDesig = currentUser?.isOwner
+    ? (currentUser?.ownerDesignation || 'hoi')
+    : (currentUser?.adminDesignation || currentUser?.teacherType || currentUser?.role || '');
+  const canEndorseSchemes = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === 'admin' ||
+    ['hoi', 'deputy_hoi', 'senior_teacher'].includes(String(activeDesig))
+  );
+  const canApproveSchemes = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === 'admin' ||
+    String(activeDesig) === 'hoi'
+  );
+
   const handleSaveScheme = (e: React.FormEvent) => {
     e.preventDefault();
     saveSchemeOfWork({
+      documentType: sowDocType,
+      lessonTopic: sowLessonTopic.trim(),
+      fileName: importedScheme?.fileName,
       grade: sowGrade,
       term: termLabel,
       subjectName: sowSubject,
@@ -137,6 +159,7 @@ export const CurriculumAndExamsView: React.FC = () => {
       totalLessons: Math.max(1, Number(totalLessons)),
       taughtLessons: Math.min(Number(totalLessons), Math.max(0, Number(taughtLessons))),
       recordOfWorkNotes: recordOfWorkNotes.trim(),
+      status: 'submitted',
       lastUpdated: new Date().toISOString(),
     });
   };
@@ -381,7 +404,7 @@ export const CurriculumAndExamsView: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form onSubmit={handleSaveScheme} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-slate-900">Import or Log KICD Scheme</h2>
+              <h2 className="text-sm font-extrabold text-slate-900">Submit Scheme of Work or Lesson Plan</h2>
               <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer shadow-2xs">
                 <Upload className="w-3.5 h-3.5" />
                 <span>{isParsingScheme ? 'Parsing File...' : 'Upload Word / PDF / CSV'}</span>
@@ -419,6 +442,26 @@ export const CurriculumAndExamsView: React.FC = () => {
                 )}
               </div>
             )}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Document Type</label>
+                <select value={sowDocType} onChange={(e) => setSowDocType(e.target.value as 'Scheme of Work' | 'Lesson Plan')} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold">
+                  <option value="Scheme of Work">KICD Scheme of Work</option>
+                  <option value="Lesson Plan">Lesson Plan</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">{sowDocType === 'Lesson Plan' ? 'Week & Lesson Topic' : 'Term / Strand Focus'}</label>
+                <input
+                  type="text"
+                  placeholder={sowDocType === 'Lesson Plan' ? 'e.g. Week 4 · Soil Conservation' : 'e.g. Term 2 Full Scheme'}
+                  value={sowLessonTopic}
+                  onChange={(e) => setSowLessonTopic(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade</label>
@@ -496,54 +539,170 @@ export const CurriculumAndExamsView: React.FC = () => {
           </form>
 
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">
-              Tracked Schemes of Work ({schemesOfWork.length})
-            </h2>
-            {schemesOfWork.length === 0 ? (
-              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4">
-                No Schemes of Work entries recorded yet. Use the form on the left to log strand and lesson coverage.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {schemesOfWork.map((s) => {
-                  const pct = Math.round((s.taughtLessons / Math.max(1, s.totalLessons)) * 100);
-                  return (
-                    <div key={s.id} className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <span className="font-extrabold text-slate-900 text-xs">{s.grade} · {s.subjectName}</span>
-                          <span className="text-[11px] text-slate-500 ml-2">by {s.teacherName}</span>
-                        </div>
-                        <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">
-                          {pct}% Syllabus Covered
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-4 gap-2 text-[11px]">
-                        <div className="bg-white rounded-lg p-2 border border-slate-200">
-                          <span className="text-slate-500 block">Strands</span>
-                          <strong className="text-slate-900">{s.coveredStrands}/{s.totalStrands}</strong>
-                        </div>
-                        <div className="bg-white rounded-lg p-2 border border-slate-200">
-                          <span className="text-slate-500 block">Sub-Strands</span>
-                          <strong className="text-slate-900">{s.coveredSubStrands}/{s.totalSubStrands}</strong>
-                        </div>
-                        <div className="bg-white rounded-lg p-2 border border-slate-200">
-                          <span className="text-slate-500 block">Outcomes</span>
-                          <strong className="text-slate-900">{s.coveredOutcomes}/{s.totalOutcomes}</strong>
-                        </div>
-                        <div className="bg-white rounded-lg p-2 border border-slate-200">
-                          <span className="text-slate-500 block">Lessons</span>
-                          <strong className="text-slate-900">{s.taughtLessons}/{s.totalLessons}</strong>
-                        </div>
-                      </div>
-                      {s.recordOfWorkNotes && (
-                        <p className="text-[11px] text-slate-600 italic">"{s.recordOfWorkNotes}"</p>
-                      )}
-                    </div>
-                  );
-                })}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Faculty Schemes of Work &amp; Lesson Plans ({schemesOfWork.length})
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Real-time cross-account register · Deputy HOI Endorsement &amp; HOI Executive Approval
+                </p>
               </div>
-            )}
+              <div className="flex flex-wrap gap-1">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'Scheme of Work', label: 'Schemes' },
+                  { id: 'Lesson Plan', label: 'Lesson Plans' },
+                  { id: 'pending', label: 'Pending Review' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setSowFilterType(f.id as any)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                      sowFilterType === f.id
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {(() => {
+              const visibleSchemes = schemesOfWork.filter((s) => {
+                const docType = s.documentType || 'Scheme of Work';
+                if (sowFilterType === 'Scheme of Work') return docType === 'Scheme of Work';
+                if (sowFilterType === 'Lesson Plan') return docType === 'Lesson Plan';
+                if (sowFilterType === 'pending') return !s.status || s.status === 'submitted' || s.status === 'endorsed';
+                return true;
+              });
+              if (visibleSchemes.length === 0) {
+                return (
+                  <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    No Schemes of Work or Lesson Plans match this filter yet. Submissions from teachers appear here automatically for Deputy HOI Endorsement and HOI Approval.
+                  </p>
+                );
+              }
+              return (
+                <div className="space-y-3">
+                  {visibleSchemes.map((s) => {
+                    const pct = Math.round((s.taughtLessons / Math.max(1, s.totalLessons)) * 100);
+                    const docType = s.documentType || 'Scheme of Work';
+                    const status = s.status || 'submitted';
+                    const badgeClass =
+                      status === 'approved'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : status === 'endorsed'
+                          ? 'bg-sky-50 text-sky-800 border-sky-200'
+                          : status === 'revision_requested'
+                            ? 'bg-rose-50 text-rose-800 border-rose-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200';
+                    const badgeText =
+                      status === 'approved'
+                        ? `Approved by HOI${s.approvedBy ? ' · ' + s.approvedBy : ''}`
+                        : status === 'endorsed'
+                          ? `Endorsed by Deputy HOI${s.endorsedBy ? ' · ' + s.endorsedBy : ''}`
+                          : status === 'revision_requested'
+                            ? 'Revision Requested'
+                            : 'Submitted · Pending Vetting';
+                    return (
+                      <div key={s.id} className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-900 text-white">
+                                {docType}
+                              </span>
+                              <span className="font-extrabold text-slate-900 text-xs">{s.grade} · {s.subjectName}</span>
+                              {s.lessonTopic && (
+                                <span className="text-[11px] font-semibold text-indigo-700">({s.lessonTopic})</span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-slate-500 block mt-0.5">
+                              Submitted by <strong>{s.teacherName}</strong>{s.fileName ? ` · File: ${s.fileName}` : ''}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`text-[11px] font-bold border px-2 py-0.5 rounded-md ${badgeClass}`}>
+                              {badgeText}
+                            </span>
+                            <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">
+                              {pct}% Covered
+                            </span>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-4 gap-2 text-[11px]">
+                          <div className="bg-white rounded-lg p-2 border border-slate-200">
+                            <span className="text-slate-500 block">Strands</span>
+                            <strong className="text-slate-900">{s.coveredStrands}/{s.totalStrands}</strong>
+                          </div>
+                          <div className="bg-white rounded-lg p-2 border border-slate-200">
+                            <span className="text-slate-500 block">Sub-Strands</span>
+                            <strong className="text-slate-900">{s.coveredSubStrands}/{s.totalSubStrands}</strong>
+                          </div>
+                          <div className="bg-white rounded-lg p-2 border border-slate-200">
+                            <span className="text-slate-500 block">Outcomes</span>
+                            <strong className="text-slate-900">{s.coveredOutcomes}/{s.totalOutcomes}</strong>
+                          </div>
+                          <div className="bg-white rounded-lg p-2 border border-slate-200">
+                            <span className="text-slate-500 block">Lessons</span>
+                            <strong className="text-slate-900">{s.taughtLessons}/{s.totalLessons}</strong>
+                          </div>
+                        </div>
+                        {s.recordOfWorkNotes && (
+                          <p className="text-[11px] text-slate-600 italic">"{s.recordOfWorkNotes}"</p>
+                        )}
+                        {s.supervisoryRemarks && (
+                          <div className="text-[11px] bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700">
+                            <strong>Supervisory Remarks:</strong> {s.supervisoryRemarks}
+                          </div>
+                        )}
+                        {(canEndorseSchemes || canApproveSchemes) && (
+                          <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input
+                              type="text"
+                              placeholder="Optional Deputy HOI / HOI inspection remarks..."
+                              value={reviewRemarksMap[s.id] ?? s.supervisoryRemarks ?? ''}
+                              onChange={(e) => setReviewRemarksMap((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                              className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px]"
+                            />
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {canEndorseSchemes && status !== 'approved' && (
+                                <button
+                                  type="button"
+                                  onClick={() => reviewSchemeOfWork(s.id, 'endorsed', reviewRemarksMap[s.id] ?? s.supervisoryRemarks)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  Endorse (Deputy HOI)
+                                </button>
+                              )}
+                              {canApproveSchemes && (
+                                <button
+                                  type="button"
+                                  onClick={() => reviewSchemeOfWork(s.id, 'approved', reviewRemarksMap[s.id] ?? s.supervisoryRemarks)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  Approve (HOI)
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => reviewSchemeOfWork(s.id, 'revision_requested', reviewRemarksMap[s.id] || 'Please align strand/lesson breakdown with KICD curriculum design.')}
+                                className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer"
+                              >
+                                Request Revision
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

@@ -70,7 +70,7 @@ import {
   firebaseProjectId,
 } from '../services/firebase';
 import { onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
-import { ref, get, set , update } from 'firebase/database';
+import { ref, get, set , update, onValue } from 'firebase/database';
 import { auth, rtdb } from '../services/firebase';
 import {
   getCurrentDeviceId,
@@ -256,6 +256,7 @@ interface AppContextType {
   saveStrandAssessment: (entry: Omit<StrandAssessment, 'id' | 'schoolId'> & { id?: string }) => void;
   schemesOfWork: SchemeOfWorkEntry[];
   saveSchemeOfWork: (entry: Omit<SchemeOfWorkEntry, 'id' | 'schoolId'> & { id?: string }) => void;
+  reviewSchemeOfWork: (id: string, action: 'endorsed' | 'approved' | 'revision_requested', remarks?: string) => void;
   examSchedules: ExamScheduleEntry[];
   saveExamSchedule: (entry: Omit<ExamScheduleEntry, 'id' | 'schoolId'> & { id?: string }) => void;
   deleteExamSchedule: (id: string) => void;
@@ -3780,19 +3781,82 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     saveDocumentToFirestore('strandAssessments', record.id, record).catch(() => {});
   };
 
+  useEffect(() => {
+    if (!currentSchoolId) return;
+    const schemesRef = ref(rtdb, `schools/${currentSchoolId}/schemesOfWork`);
+    const unsub = onValue(schemesRef, (snap) => {
+      const val = snap.val();
+      if (!val || typeof val !== 'object') return;
+      const remoteList = Object.values(val) as SchemeOfWorkEntry[];
+      setSchemesOfWork((prev) => {
+        const map = new Map<string, SchemeOfWorkEntry>();
+        prev.forEach((item) => map.set(item.id, item));
+        remoteList.forEach((item) => {
+          if (item && item.id) map.set(item.id, item);
+        });
+        return Array.from(map.values()).sort((a, b) =>
+          String(b.lastUpdated || '').localeCompare(String(a.lastUpdated || ''))
+        );
+      });
+    }, () => {});
+    return () => unsub();
+  }, [currentSchoolId]);
+
   const saveSchemeOfWork = (entry: Omit<SchemeOfWorkEntry, 'id' | 'schoolId'> & { id?: string }) => {
-    const id = entry.id || `sow-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const record: SchemeOfWorkEntry = { ...entry, id, schoolId: currentSchoolId };
+    const docType = entry.documentType || 'Scheme of Work';
+    const existing = schemesOfWork.find((x) =>
+      entry.id
+        ? x.id === entry.id
+        : (x.documentType || 'Scheme of Work') === docType &&
+          x.grade === entry.grade &&
+          x.term === entry.term &&
+          x.subjectName === entry.subjectName &&
+          (docType === 'Scheme of Work' || (x.lessonTopic || '') === (entry.lessonTopic || ''))
+    );
+    const id = existing?.id || entry.id || `sow-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const record: SchemeOfWorkEntry = {
+      ...existing,
+      ...entry,
+      id,
+      schoolId: currentSchoolId,
+      documentType: docType,
+      status: entry.status || 'submitted',
+    };
     setSchemesOfWork((prev) => {
-      const idx = prev.findIndex((x) => x.id === id || (x.grade === entry.grade && x.term === entry.term && x.subjectName === entry.subjectName));
+      const idx = prev.findIndex((x) => x.id === id);
       if (idx >= 0) {
         const copy = [...prev];
-        copy[idx] = { ...copy[idx], ...record, id: copy[idx].id };
+        copy[idx] = record;
         return copy;
       }
       return [record, ...prev];
     });
+    set(ref(rtdb, `schools/${currentSchoolId}/schemesOfWork/${record.id}`), record).catch(() => {});
     saveDocumentToFirestore('schemesOfWork', record.id, record).catch(() => {});
+  };
+
+  const reviewSchemeOfWork = (
+    id: string,
+    action: 'endorsed' | 'approved' | 'revision_requested',
+    remarks?: string
+  ) => {
+    const reviewerName = currentUser?.name || 'Academic Supervisor';
+    const nowIso = new Date().toISOString();
+    setSchemesOfWork((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const updated: SchemeOfWorkEntry = {
+          ...item,
+          status: action,
+          ...(action === 'endorsed' ? { endorsedBy: reviewerName, endorsedAt: nowIso } : {}),
+          ...(action === 'approved' ? { approvedBy: reviewerName, approvedAt: nowIso } : {}),
+          ...(remarks !== undefined ? { supervisoryRemarks: remarks } : {}),
+        };
+        set(ref(rtdb, `schools/${currentSchoolId}/schemesOfWork/${id}`), updated).catch(() => {});
+        saveDocumentToFirestore('schemesOfWork', id, updated).catch(() => {});
+        return updated;
+      })
+    );
   };
 
   const saveExamSchedule = (entry: Omit<ExamScheduleEntry, 'id' | 'schoolId'> & { id?: string }) => {
@@ -3982,6 +4046,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         saveStrandAssessment,
         schemesOfWork: activeSchemesOfWork,
         saveSchemeOfWork,
+        reviewSchemeOfWork,
         examSchedules: activeExamSchedules,
         saveExamSchedule,
         deleteExamSchedule,

@@ -446,6 +446,15 @@ export interface SchemeOfWorkEntry {
   recordOfWorkNotes: string;
   lastUpdated: string;
   schoolId?: string;
+  documentType?: 'Scheme of Work' | 'Lesson Plan';
+  lessonTopic?: string;
+  fileName?: string;
+  status?: 'submitted' | 'endorsed' | 'approved' | 'revision_requested';
+  endorsedBy?: string;
+  endorsedAt?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  supervisoryRemarks?: string;
 }
 
 export interface ExamScheduleEntry {
