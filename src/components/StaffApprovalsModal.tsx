@@ -20,6 +20,7 @@ interface StaffUserEntry {
   adminDesignation?: StaffDesignation;
   teacherType?: StaffDesignation;
   wing?: SchoolWing;
+  assignedGrade?: string;
   approved?: boolean;
   schoolId?: string;
   schoolName?: string;
@@ -53,10 +54,23 @@ const resolveEntryDesignation = (data: any): StaffDesignation => {
 };
 
 export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen, onClose }) => {
-  const { currentUser, isOwner, schoolProfile, schools = [], teachers = [], addTeacher } = useApp();
+  const { currentUser, isOwner, schoolProfile, schools = [], teachers = [], grades = [], addTeacher, updateTeacher, updateGrade } = useApp();
   const [staffList, setStaffList] = useState<StaffUserEntry[]>([]);
   const [selectedDesignations, setSelectedDesignations] = useState<Record<string, StaffDesignation>>({});
   const [selectedWings, setSelectedWings] = useState<Record<string, SchoolWing>>({});
+  const [selectedGrades, setSelectedGrades] = useState<Record<string, string>>({});
+
+  const deriveWingFromGrade = (gradeLabel: string): SchoolWing => {
+    if (/grade\s*(7|8|9)|jss|junior/i.test(gradeLabel || '')) return 'junior';
+    if (/pp1|pp2|grade\s*[1-6]|primary/i.test(gradeLabel || '')) return 'primary';
+    return 'all';
+  };
+
+  const gradeOptionsList = useMemo(() => {
+    const base = ['PP1', 'PP2', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9'];
+    const schoolGrades = (grades || []).map((g) => g.name).filter(Boolean);
+    return Array.from(new Set([...schoolGrades, ...base]));
+  }, [grades]);
   const [loading, setLoading] = useState(true);
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -138,24 +152,49 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
     return entry.schoolId;
   };
 
-  const syncTeacherToRegistry = (staff: StaffUserEntry, designation: StaffDesignation, wing: SchoolWing) => {
+  const syncTeacherToRegistry = (
+    staff: StaffUserEntry,
+    designation: StaffDesignation,
+    wing: SchoolWing,
+    assignedGrade?: string
+  ) => {
     const emailNorm = (staff.email || '').trim().toLowerCase();
-    const alreadyExists = (teachers || []).some(
+    const existingTeacher = (teachers || []).find(
       (t) =>
         (emailNorm && t.email?.trim().toLowerCase() === emailNorm) ||
         t.nationalOrStaffId === `STAFF-${staff.uid.slice(0, 6).toUpperCase()}`
     );
-    if (alreadyExists) return;
-
-    const subjectsList = (staff.subject || 'Teaching Staff')
-      .split(/[,&/]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
 
     const mappedTeacherType =
       designation === 'class_teacher' || designation === 'senior_teacher' || designation === 'guidance_counseling'
         ? designation
         : 'subject_teacher';
+
+    const deptLabel =
+      DESIGNATION_OPTIONS.find((d) => d.value === designation)?.label || staff.subject || 'Academic Faculty';
+
+    if (existingTeacher) {
+      if (typeof updateTeacher === 'function') {
+        updateTeacher(existingTeacher.id, {
+          teacherType: mappedTeacherType as any,
+          wing,
+          assignedGrade: designation === 'class_teacher' ? (assignedGrade || '') : '',
+          department: deptLabel,
+        });
+      }
+      if (designation === 'class_teacher' && assignedGrade && typeof updateGrade === 'function') {
+        const gradeObj = (grades || []).find((g) => g.name.toLowerCase() === assignedGrade.toLowerCase());
+        if (gradeObj) {
+          updateGrade(gradeObj.id, { classTeacherId: existingTeacher.id, classTeacherName: existingTeacher.name });
+        }
+      }
+      return;
+    }
+
+    const subjectsList = (staff.subject || 'Teaching Staff')
+      .split(/[,&/]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
 
     addTeacher({
       name: staff.name || 'Approved Staff',
@@ -164,9 +203,9 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
       email: staff.email || '',
       teacherType: mappedTeacherType as any,
       wing,
+      assignedGrade: designation === 'class_teacher' ? (assignedGrade || '') : '',
       registeredSubjects: subjectsList.length > 0 ? subjectsList : ['General'],
-      department:
-        DESIGNATION_OPTIONS.find((d) => d.value === designation)?.label || staff.subject || 'Academic Faculty',
+      department: deptLabel,
       schoolId: staff.schoolId && staff.schoolId !== 'default' ? staff.schoolId : activeSchoolId,
     });
   };
@@ -175,7 +214,14 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
 
   const handleSaveAndApprove = async (staff: StaffUserEntry) => {
     const chosenDesignation = selectedDesignations[staff.uid] || staff.designation || 'subject_teacher';
-    const chosenWing = selectedWings[staff.uid] || staff.wing || 'all';
+    const chosenGrade =
+      chosenDesignation === 'class_teacher'
+        ? (selectedGrades[staff.uid] || staff.assignedGrade || gradeOptionsList[0] || 'Grade 7')
+        : '';
+    const chosenWing: SchoolWing =
+      chosenDesignation === 'class_teacher'
+        ? deriveWingFromGrade(chosenGrade)
+        : (selectedWings[staff.uid] || staff.wing || 'all');
 
     const baseRole: 'admin' | 'teacher' | 'bursar' =
       chosenDesignation === 'bursar'
@@ -193,12 +239,13 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
         designation: chosenDesignation,
         adminDesignation: chosenDesignation,
         teacherType: chosenDesignation,
+        assignedGrade: chosenGrade,
         wing: chosenWing,
         schoolId: staff.schoolId && staff.schoolId !== 'default' ? staff.schoolId : activeSchoolId,
       });
 
       if (['hoi', 'deputy_hoi', 'senior_teacher', 'exam_council', 'class_teacher', 'subject_teacher', 'guidance_counseling'].includes(chosenDesignation)) {
-        syncTeacherToRegistry(staff, chosenDesignation, chosenWing);
+        syncTeacherToRegistry(staff, chosenDesignation, chosenWing, chosenGrade);
       }
     } catch (err: any) {
       setActionError(err?.message || 'Approval failed. Check Realtime Database permissions.');
@@ -335,25 +382,54 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
                     </div>
 
                     <div className="sm:col-span-4">
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                        Assigned Wing Scope
-                      </label>
-                      <select
-                        value={currentWing}
-                        onChange={(e) =>
-                          setSelectedWings((prev) => ({
-                            ...prev,
-                            [staff.uid]: e.target.value as SchoolWing,
-                          }))
-                        }
-                        className="w-full text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      >
-                        {WING_OPTIONS.map((w) => (
-                          <option key={w.value} value={w.value}>
-                            {w.label}
-                          </option>
-                        ))}
-                      </select>
+                      {currentDesig === 'class_teacher' ? (
+                        <>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                            Assigned Grade / Class (Auto-Attaches Wing)
+                          </label>
+                          <select
+                            value={selectedGrades[staff.uid] || staff.assignedGrade || gradeOptionsList[0] || 'Grade 7'}
+                            onChange={(e) => {
+                              const g = e.target.value;
+                              setSelectedGrades((prev) => ({ ...prev, [staff.uid]: g }));
+                              setSelectedWings((prev) => ({ ...prev, [staff.uid]: deriveWingFromGrade(g) }));
+                            }}
+                            className="w-full text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            {gradeOptionsList.map((gName) => {
+                              const autoWing = deriveWingFromGrade(gName);
+                              const wingTag = autoWing === 'junior' ? 'Junior Wing' : 'Primary Wing';
+                              return (
+                                <option key={gName} value={gName}>
+                                  {gName} ({wingTag})
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </>
+                      ) : (
+                        <>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                            Assigned Wing Scope
+                          </label>
+                          <select
+                            value={currentWing}
+                            onChange={(e) =>
+                              setSelectedWings((prev) => ({
+                                ...prev,
+                                [staff.uid]: e.target.value as SchoolWing,
+                              }))
+                            }
+                            className="w-full text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            {WING_OPTIONS.map((w) => (
+                              <option key={w.value} value={w.value}>
+                                {w.label}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      )}
                     </div>
 
                     <div className="sm:col-span-3 flex items-end justify-end gap-1.5 sm:pt-4">

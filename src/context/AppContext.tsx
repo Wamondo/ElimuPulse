@@ -665,12 +665,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         } | null;
 
         if (profile && profile.approved === true) {
+          const rawProfile: any = profile;
+          const resolvedTeacherType = rawProfile.teacherType || rawProfile.designation;
+          const resolvedGrade = rawProfile.assignedGrade || prev.teacherGrade;
           setCurrentUser((prev) => ({
             ...prev,
             id: `firebase-${firebaseUser.uid}`,
             name: profile.name || prev.name,
             email: firebaseUser.email || profile.email || prev.email,
             role: profile.role || prev.role || 'teacher',
+            adminDesignation: rawProfile.adminDesignation || rawProfile.designation || prev.adminDesignation,
+            teacherType: resolvedTeacherType || prev.teacherType,
+            teacherGrade: resolvedGrade,
+            wing: rawProfile.wing || prev.wing,
             isOwner: profile.role === 'admin' ? prev?.isOwner : false,
           }));
           setIsAuthenticated(true);
