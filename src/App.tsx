@@ -283,18 +283,22 @@ const MainLayout: React.FC = () => {
                       { id: 'counseling', label: 'Confidential Case Log', desc: 'Restricted safeguarding, psychosocial notes & CBE career pathway vault', icon: HeartHandshake, color: 'emerald' },
                       { id: 'reports', label: 'Academic & Pathway Reports', desc: 'Analyze learner strengths for Senior School STEM, Social Sciences & Arts pathways', icon: BarChart3, color: 'rose' },
                     ]
-                  : currentUser?.role === 'teacher'
-                  ? currentUser?.teacherType === 'class_teacher'
+                  : currentUser?.role === 'teacher' || activeDesignation === 'class_teacher'
+                  ? currentUser?.teacherType === 'class_teacher' || activeDesignation === 'class_teacher'
                     ? [
                         { id: 'dashboard', label: `Class Dashboard (${currentUser?.teacherGrade || 'Class'})`, desc: 'Class overview, daily tasks & teaching schedule', icon: LayoutGrid, color: 'indigo' },
                         { id: 'learners', label: `Class Learners (${currentUser?.teacherGrade || 'Class'})`, desc: 'Manage learner profiles, admission numbers & parent contacts', icon: Users, color: 'sky' },
                         { id: 'attendance', label: `Daily Roll Call (${currentUser?.teacherGrade || 'Class'})`, desc: 'Mark morning/afternoon attendance & view term register', icon: CalendarCheck, color: 'emerald' },
                         { id: 'scorecards', label: 'Class Broadsheet & Scores', desc: 'Compile class broadsheets, subject scores & holistic remarks', icon: FileSpreadsheet, color: 'violet' },
+                      { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand rubrics, KICD schemes of work & exam schedules', icon: FileSpreadsheet, color: 'indigo' },
+                      { id: 'timetable', label: 'Class Timetable', desc: 'View weekly class timetable & lesson bell schedule', icon: CalendarCheck, color: 'teal' },
                         { id: 'fees', label: 'Class Fees Standing', desc: 'View learner fee balances & payment clearance (read-only)', icon: Wallet, color: 'amber' },
                       ]
                     : [
                         { id: 'dashboard', label: 'Teacher Dashboard', desc: 'Overview of assigned CBC learning areas & school updates', icon: LayoutGrid, color: 'indigo' },
                         { id: 'scorecards', label: 'Subject Scoresheet', desc: 'Enter formative/summative marks & CBC rubrics (EE1–BE2)', icon: FileSpreadsheet, color: 'emerald' },
+                      { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand tracking, KICD schemes of work & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
+                      { id: 'timetable', label: 'My Teaching Timetable', desc: 'Weekly subject timetable & TSC lesson load', icon: CalendarCheck, color: 'violet' },
                         { id: 'learners', label: 'Enrolled Learners', desc: 'View learners across your assigned grades', icon: Users, color: 'sky' },
                         { id: 'attendance', label: 'Attendance', desc: 'View daily class attendance records', icon: CalendarCheck, color: 'amber' },
                       ]
@@ -305,6 +309,8 @@ const MainLayout: React.FC = () => {
                       { id: 'learners', label: 'Learners & Parents', desc: 'Student admissions, discipline records, streams & parent contacts', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance & Discipline', desc: 'School-wide daily roll call monitoring & term attendance registers', icon: CalendarCheck, color: 'teal' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Review class broadsheets, subject scores & learner progress', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Audit KICD schemes of work, strand mastery & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
+                      { id: 'timetable', label: 'Master Timetable & Relief', desc: 'Clash-free master timetable, TSC workload & substitute cover', icon: CalendarCheck, color: 'emerald' },
                       { id: 'reports', label: 'Operational Reports', desc: 'Attendance summaries, enrollment & academic performance reports', icon: BarChart3, color: 'slate' },
                     ]
                   : activeDesignation === 'senior_teacher'
@@ -312,6 +318,8 @@ const MainLayout: React.FC = () => {
                       { id: 'dashboard', label: `Senior Teacher Dashboard (${currentUser?.wing || 'Wing'})`, desc: 'Curriculum delivery monitoring, faculty mentorship & wing updates', icon: LayoutGrid, color: 'indigo' },
                       { id: 'school', label: 'Curriculum & Faculty', desc: 'Monitor schemes, teacher subject allocations & CBC learning areas', icon: Building2, color: 'violet' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Audit subject assessment entries & CBC competency rubrics', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'curriculum', label: 'Strands & KICD Schemes', desc: 'Monitor wing schemes of work, records of work & formative strands', icon: FileSpreadsheet, color: 'indigo' },
+                      { id: 'timetable', label: 'Wing Timetable & Load', desc: 'Monitor weekly lesson distribution & TSC teacher workload', icon: CalendarCheck, color: 'emerald' },
                       { id: 'learners', label: 'Learners & Streams', desc: 'View learner enrollment across assigned wing streams', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance Overview', desc: 'Track daily class attendance & term participation', icon: CalendarCheck, color: 'teal' },
                     ]
@@ -319,6 +327,7 @@ const MainLayout: React.FC = () => {
                   ? [
                       { id: 'dashboard', label: 'Exam Council Dashboard', desc: 'KPSEA/KJSEA readiness, mark submission progress & grade analytics', icon: LayoutGrid, color: 'indigo' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Configure test weightings (Test 1–3), audit scoresheets & publish report cards', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'curriculum', label: 'Exam Timetable & Mark Audit', desc: 'Schedule exam papers, invigilator roster & inspect mark-edit audit logs', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'school', label: 'CBC Subjects & Grades', desc: 'Configure CBC curriculum learning areas & subject examiners', icon: Building2, color: 'violet' },
                       { id: 'learners', label: 'Candidate & Learner Roll', desc: 'Verify candidate lists, UPI/admission numbers & grade cohorts', icon: Users, color: 'sky' },
                       { id: 'reports', label: 'Academic Analysis Reports', desc: 'Mean scores, grade distributions & CBC rubric analytics', icon: BarChart3, color: 'slate' },
