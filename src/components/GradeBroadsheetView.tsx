@@ -86,8 +86,11 @@ export const GradeBroadsheetView: React.FC<GradeBroadsheetViewProps> = ({
     const listFromLearners = Array.from(new Set(learners.map((l) => l.grade))).filter(Boolean);
     const listFromGrades = grades.map((g) => g.name);
     const combined = Array.from(new Set([...listFromLearners, ...listFromGrades]));
+    if (currentUser?.role === 'teacher' && currentUser?.teacherType === 'class_teacher' && currentUser?.teacherGrade) {
+      return [currentUser.teacherGrade];
+    }
     return combined.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  }, [learners, grades]);
+  }, [learners, grades, currentUser?.role, currentUser?.teacherType, currentUser?.teacherGrade]);
 
   // Initial grade selection based on user role
   const defaultGrade = useMemo(() => {

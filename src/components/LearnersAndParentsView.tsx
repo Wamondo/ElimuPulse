@@ -128,12 +128,27 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
   const [searchQuery, setSearchQueryState] = useState(() => {
     return localStorage.getItem('academias_learner_search') || '';
   });
-  const [selectedGrade, setSelectedGrade] = useState('all');
-  const assignedWing = currentUser?.wing === 'Primary' ? 'primary' : currentUser?.wing === 'Junior' ? 'junior' : 'all';
+  const classTeacherLockedGrade =
+    !isHoiOrAdminOrOwner && (isClassTeacher || currentUser?.teacherType === 'class_teacher')
+      ? (currentUser?.teacherGrade || '').trim()
+      : '';
+  const rawWingStr = String(currentUser?.wing || '').toLowerCase();
+  const assignedWing: 'all' | 'junior' | 'primary' =
+    rawWingStr === 'primary'
+      ? 'primary'
+      : rawWingStr === 'junior'
+        ? 'junior'
+        : classTeacherLockedGrade
+          ? (/grade\s*(7|8|9)|junior|jss/i.test(classTeacherLockedGrade) ? 'junior' : 'primary')
+          : 'all';
+  const [selectedGrade, setSelectedGrade] = useState<string>(classTeacherLockedGrade || 'all');
   const [wingFilter, setWingFilter] = useState<'all' | 'junior' | 'primary'>(assignedWing);
   React.useEffect(() => {
     setWingFilter(assignedWing);
-  }, [assignedWing]);
+    if (classTeacherLockedGrade) {
+      setSelectedGrade(classTeacherLockedGrade);
+    }
+  }, [assignedWing, classTeacherLockedGrade]);
   const [activeLearnerDetail, setActiveLearnerDetail] = useState<LearnerRecord | null>(null);
   const [isBulkOnboardOpen, setIsBulkOnboardOpen] = useState(false);
   const [onboardSuccessNotice, setOnboardSuccessNotice] = useState<string | null>(null);
@@ -198,6 +213,9 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
   }, [currentUser, learners, scoreCards, assignedWing]);
 
   const grades = React.useMemo(() => {
+    if (classTeacherLockedGrade) {
+      return [classTeacherLockedGrade];
+    }
     const set = new Set<string>();
     // First include configured school grades matching wing filter
     if (configuredGrades && configuredGrades.length > 0) {
@@ -353,38 +371,44 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
           <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
             {/* Wing selector toggle */}
             <div className="inline-flex rounded-lg p-0.5 bg-slate-200/90 text-xs">
-              <button
-                onClick={() => { setWingFilter('all'); setSelectedGrade('all'); }}
-                className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
-                  wingFilter === 'all'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                All Wings
-              </button>
-              <button
-                onClick={() => { setWingFilter('junior'); setSelectedGrade('all'); }}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
-                  wingFilter === 'junior'
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <GraduationCap className="w-3 h-3" />
-                <span>Junior School</span>
-              </button>
-              <button
-                onClick={() => { setWingFilter('primary'); setSelectedGrade('all'); }}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
-                  wingFilter === 'primary'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <BookOpen className="w-3 h-3" />
-                <span>Primary School</span>
-              </button>
+              {!classTeacherLockedGrade && (
+                <button
+                  onClick={() => { setWingFilter('all'); setSelectedGrade('all'); }}
+                  className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                    wingFilter === 'all'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  All Wings
+                </button>
+              )}
+              {(!classTeacherLockedGrade || assignedWing === 'junior') && (
+                <button
+                  onClick={() => { if (!classTeacherLockedGrade) { setWingFilter('junior'); setSelectedGrade('all'); } }}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                    wingFilter === 'junior'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <GraduationCap className="w-3 h-3" />
+                  <span>Junior School</span>
+                </button>
+              )}
+              {(!classTeacherLockedGrade || assignedWing === 'primary') && (
+                <button
+                  onClick={() => { if (!classTeacherLockedGrade) { setWingFilter('primary'); setSelectedGrade('all'); } }}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                    wingFilter === 'primary'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <BookOpen className="w-3 h-3" />
+                  <span>Primary School</span>
+                </button>
+              )}
             </div>
 
             <span className="text-[11px] font-mono text-slate-500 whitespace-nowrap">
