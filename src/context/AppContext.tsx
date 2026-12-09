@@ -667,19 +667,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         if (profile && profile.approved === true) {
           const rawProfile: any = profile;
           const resolvedTeacherType = rawProfile.teacherType || rawProfile.designation;
-          const resolvedGrade = rawProfile.assignedGrade || prev.teacherGrade;
-          setCurrentUser((prev) => ({
-            ...prev,
-            id: `firebase-${firebaseUser.uid}`,
-            name: profile.name || prev.name,
-            email: firebaseUser.email || profile.email || prev.email,
-            role: profile.role || prev.role || 'teacher',
-            adminDesignation: rawProfile.adminDesignation || rawProfile.designation || prev.adminDesignation,
-            teacherType: resolvedTeacherType || prev.teacherType,
-            teacherGrade: resolvedGrade,
-            wing: rawProfile.wing || prev.wing,
-            isOwner: profile.role === 'admin' ? prev?.isOwner : false,
-          }));
+          const emailLower = (firebaseUser.email || profile.email || "").trim().toLowerCase();
+          setCurrentUser((prev) => {
+            const safePrev = prev || ({} as any);
+            const resolvedGrade = rawProfile.assignedGrade || safePrev.teacherGrade;
+            const ownerFlag = Boolean(rawProfile.isOwner || emailLower === "dwnwmnd@gmail.com" || (profile.role === "admin" && safePrev.isOwner));
+            return {
+              ...safePrev,
+              id: `firebase-${firebaseUser.uid}`,
+              name: profile.name || safePrev.name,
+              email: firebaseUser.email || profile.email || safePrev.email,
+              role: profile.role || safePrev.role || "teacher",
+              adminDesignation: rawProfile.adminDesignation || rawProfile.designation || safePrev.adminDesignation,
+              teacherType: resolvedTeacherType || safePrev.teacherType,
+              teacherGrade: resolvedGrade,
+              wing: rawProfile.wing || safePrev.wing,
+              isOwner: ownerFlag,
+            };
+          });
           setIsAuthenticated(true);
         } else {
           // User exists in Auth but is not yet approved in Realtime Database
