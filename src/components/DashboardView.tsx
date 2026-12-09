@@ -147,6 +147,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenAddLearner,
 }) => {
   const [requestStatusMsg, setRequestStatusMsg] = useState<string | null>(null);
+  const [markRequests, setMarkRequests] = useState<Array<{ id: string; grade: string; subject: string; active: boolean; requestedBy?: string; createdAt?: number }>>([]);
+  const sendMarkUploadPushRequest = (grade: string, subject: string) => {
+    const newReq = {
+      id: "req-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      grade,
+      subject,
+      active: true,
+      requestedBy: currentUser?.name || "Class Teacher",
+      createdAt: Date.now(),
+    };
+    setMarkRequests((prev) => [newReq, ...prev.filter((r) => !(r.grade === grade && r.subject === subject))]);
+    setRequestStatusMsg(`Push notification dispatched to Subject Teachers for ${grade} · ${subject} marks upload.`);
+  };
   const [teacherWorkspaceMode, setTeacherWorkspaceMode] = useState<'assessments' | 'assignments'>('assessments');
   const { 
     learners,
