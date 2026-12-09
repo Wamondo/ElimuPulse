@@ -163,6 +163,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     teachers,
     adminAccounts,
      subjectSubmissions = [],
+    assessments = [],
   } = useApp();
   const canViewFinance = Boolean(currentUser?.isOwner || currentUser?.role === 'bursar' || (currentUser?.ownerDesignation || currentUser?.adminDesignation) === 'hoi' || (currentUser?.ownerDesignation || currentUser?.adminDesignation) === 'bursar');
 
