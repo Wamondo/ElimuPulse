@@ -146,6 +146,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenRecordPayment,
   onOpenAddLearner,
 }) => {
+  const [requestStatusMsg, setRequestStatusMsg] = useState<string | null>(null);
   const [teacherWorkspaceMode, setTeacherWorkspaceMode] = useState<'assessments' | 'assignments'>('assessments');
   const { 
     learners,
