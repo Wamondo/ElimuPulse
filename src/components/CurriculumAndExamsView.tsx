@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { CompetencyGrade } from '../types';
-import { BookOpen, FileCheck2, CalendarClock, History, Plus, Trash2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { BookOpen, FileCheck2, CalendarClock, History, Plus, Trash2, CheckCircle2, AlertTriangle, Upload, FileText } from 'lucide-react';
+import { parseSchemeOfWorkFile, ParsedSchemeSummary } from '../services/schemeParserService';
 
 const RUBRIC_OPTIONS: CompetencyGrade[] = ['EE1', 'EE2', 'ME1', 'ME2', 'AE1', 'AE2', 'BE1', 'BE2'];
 
@@ -48,6 +49,34 @@ export const CurriculumAndExamsView: React.FC = () => {
   const [totalLessons, setTotalLessons] = useState<number>(60);
   const [taughtLessons, setTaughtLessons] = useState<number>(44);
   const [recordOfWorkNotes, setRecordOfWorkNotes] = useState<string>('Covered strands systematically with learner practical tasks and formative rubrics.');
+  const [importedScheme, setImportedScheme] = useState<ParsedSchemeSummary | null>(null);
+  const [isParsingScheme, setIsParsingScheme] = useState<boolean>(false);
+  const [schemeImportError, setSchemeImportError] = useState<string | null>(null);
+
+  const handleSchemeFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsParsingScheme(true);
+    setSchemeImportError(null);
+    try {
+      const parsed = await parseSchemeOfWorkFile(file);
+      setImportedScheme(parsed);
+      setTotalStrands(parsed.totalStrands);
+      setCoveredStrands(0);
+      setTotalSubStrands(parsed.totalSubStrands);
+      setCoveredSubStrands(0);
+      setTotalOutcomes(parsed.totalOutcomes);
+      setCoveredOutcomes(0);
+      setTotalLessons(parsed.totalLessons);
+      setTaughtLessons(0);
+      setRecordOfWorkNotes(parsed.previewNotes);
+    } catch (err: any) {
+      setSchemeImportError(err?.message || 'Could not parse scheme document. Try .docx, .pdf, or .csv.');
+    } finally {
+      setIsParsingScheme(false);
+      e.target.value = '';
+    }
+  };
 
   // Tab 3: Exam Timetable & Invigilator Roster state
   const [examTitle, setExamTitle] = useState<string>('End of Term Summative Assessment');
@@ -345,7 +374,45 @@ export const CurriculumAndExamsView: React.FC = () => {
       {subTab === 'schemes' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form onSubmit={handleSaveScheme} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">Log Scheme &amp; Record of Work Progress</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold text-slate-900">Import or Log KICD Scheme</h2>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer shadow-2xs">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{isParsingScheme ? 'Parsing File...' : 'Upload Word / PDF / CSV'}</span>
+                <input
+                  type="file"
+                  accept=".docx,.pdf,.csv,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/csv"
+                  onChange={handleSchemeFileUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Upload your existing KICD Scheme of Work in <strong>Word (.docx)</strong>, <strong>PDF (.pdf)</strong>, or <strong>CSV</strong> format to auto-extract strands, sub-strands, learning outcomes &amp; lesson counts.
+            </p>
+            {schemeImportError && (
+              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5">
+                {schemeImportError}
+              </div>
+            )}
+            {importedScheme && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between font-bold text-emerald-900">
+                  <span className="inline-flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-emerald-700" />
+                    {importedScheme.fileName} ({importedScheme.fileType.toUpperCase()})
+                  </span>
+                  <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-200/70 text-emerald-900">
+                    {importedScheme.totalLessons} Lessons Detected
+                  </span>
+                </div>
+                {importedScheme.detectedStrands.length > 0 && (
+                  <div className="text-[11px] text-emerald-800">
+                    <strong>Strands:</strong> {importedScheme.detectedStrands.join(' • ')}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade</label>
