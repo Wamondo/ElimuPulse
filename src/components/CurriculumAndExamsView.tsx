@@ -1,0 +1,631 @@
+import React, { useState, useMemo } from 'react';
+import { useApp } from '../context/AppContext';
+import { CompetencyGrade } from '../types';
+import { BookOpen, FileCheck2, CalendarClock, History, Plus, Trash2, CheckCircle2, AlertTriangle } from 'lucide-react';
+
+const RUBRIC_OPTIONS: CompetencyGrade[] = ['EE1', 'EE2', 'ME1', 'ME2', 'AE1', 'AE2', 'BE1', 'BE2'];
+
+export const CurriculumAndExamsView: React.FC = () => {
+  const {
+    currentUser,
+    learners,
+    grades,
+    subjects,
+    teachers,
+    schoolProfile,
+    strandAssessments,
+    saveStrandAssessment,
+    schemesOfWork,
+    saveSchemeOfWork,
+    examSchedules,
+    saveExamSchedule,
+    deleteExamSchedule,
+    markEditLogs,
+  } = useApp();
+
+  const [subTab, setSubTab] = useState<'strands' | 'schemes' | 'exams' | 'audit'>('strands');
+  const termLabel = schoolProfile?.termCalendar?.termLabel || schoolProfile?.currentTerm || 'Term 2 - 2026';
+
+  const defaultGrade = grades[0]?.name || 'Grade 7A';
+  const defaultSubject = subjects[0]?.name || 'Mathematics';
+
+  // Tab 1: Strand-by-Strand Formative Assessment state
+  const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade);
+  const [selectedSubject, setSelectedSubject] = useState<string>(defaultSubject);
+  const [strandTitle, setStrandTitle] = useState<string>('1.0 Core Competency Strand');
+  const [subStrandTitle, setSubStrandTitle] = useState<string>('1.1 Practical Application & Inquiry');
+  const [strandRemarks, setStrandRemarks] = useState<string>('');
+
+  // Tab 2: Schemes of Work & Record of Work state
+  const [sowGrade, setSowGrade] = useState<string>(defaultGrade);
+  const [sowSubject, setSowSubject] = useState<string>(defaultSubject);
+  const [totalStrands, setTotalStrands] = useState<number>(4);
+  const [coveredStrands, setCoveredStrands] = useState<number>(3);
+  const [totalSubStrands, setTotalSubStrands] = useState<number>(14);
+  const [coveredSubStrands, setCoveredSubStrands] = useState<number>(10);
+  const [totalOutcomes, setTotalOutcomes] = useState<number>(42);
+  const [coveredOutcomes, setCoveredOutcomes] = useState<number>(30);
+  const [totalLessons, setTotalLessons] = useState<number>(60);
+  const [taughtLessons, setTaughtLessons] = useState<number>(44);
+  const [recordOfWorkNotes, setRecordOfWorkNotes] = useState<string>('Covered strands systematically with learner practical tasks and formative rubrics.');
+
+  // Tab 3: Exam Timetable & Invigilator Roster state
+  const [examTitle, setExamTitle] = useState<string>('End of Term Summative Assessment');
+  const [examGrade, setExamGrade] = useState<string>(defaultGrade);
+  const [examSubject, setExamSubject] = useState<string>(defaultSubject);
+  const [examDate, setExamDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [startTime, setStartTime] = useState<string>('08:30');
+  const [endTime, setEndTime] = useState<string>('10:30');
+  const [venue, setVenue] = useState<string>('Main Hall / Classroom');
+  const [invigilatorId, setInvigilatorId] = useState<string>(teachers[0]?.id || '');
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+
+  const gradeLearners = useMemo(
+    () => learners.filter((l) => l.status === 'active' && l.grade.toLowerCase() === selectedGrade.toLowerCase()),
+    [learners, selectedGrade]
+  );
+
+  const strandStats = useMemo(() => {
+    const matching = strandAssessments.filter(
+      (s) => s.grade.toLowerCase() === selectedGrade.toLowerCase() && s.subjectName === selectedSubject && s.term === termLabel
+    );
+    const atOrAboveME = matching.filter((s) => ['EE1', 'EE2', 'ME1', 'ME2'].includes(s.rating)).length;
+    const needingSupport = matching.filter((s) => ['AE1', 'AE2', 'BE1', 'BE2'].includes(s.rating));
+    const pctME = matching.length > 0 ? Math.round((atOrAboveME / matching.length) * 100) : 0;
+    return { matching, atOrAboveME, needingSupport, pctME };
+  }, [strandAssessments, selectedGrade, selectedSubject, termLabel]);
+
+  const handleRateLearnerStrand = (learnerId: string, rating: CompetencyGrade) => {
+    saveStrandAssessment({
+      learnerId,
+      grade: selectedGrade,
+      term: termLabel,
+      subjectName: selectedSubject,
+      strand: strandTitle.trim() || 'Core Strand',
+      subStrand: subStrandTitle.trim() || 'Sub-strand',
+      rating,
+      remarks: strandRemarks.trim(),
+      assessedBy: currentUser?.name || 'Subject Teacher',
+      assessedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleSaveScheme = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveSchemeOfWork({
+      grade: sowGrade,
+      term: termLabel,
+      subjectName: sowSubject,
+      teacherId: currentUser?.id,
+      teacherName: currentUser?.name || 'Subject Teacher',
+      totalStrands: Math.max(1, Number(totalStrands)),
+      coveredStrands: Math.min(Number(totalStrands), Math.max(0, Number(coveredStrands))),
+      totalSubStrands: Math.max(1, Number(totalSubStrands)),
+      coveredSubStrands: Math.min(Number(totalSubStrands), Math.max(0, Number(coveredSubStrands))),
+      totalOutcomes: Math.max(1, Number(totalOutcomes)),
+      coveredOutcomes: Math.min(Number(totalOutcomes), Math.max(0, Number(coveredOutcomes))),
+      totalLessons: Math.max(1, Number(totalLessons)),
+      taughtLessons: Math.min(Number(totalLessons), Math.max(0, Number(taughtLessons))),
+      recordOfWorkNotes: recordOfWorkNotes.trim(),
+      lastUpdated: new Date().toISOString(),
+    });
+  };
+
+  const handleAddExamSchedule = (e: React.FormEvent) => {
+    e.preventDefault();
+    setScheduleError(null);
+    const invig = teachers.find((t) => t.id === invigilatorId);
+    const invigName = invig?.name || currentUser?.name || 'Assigned Invigilator';
+
+    // Clash detection: prevent double-booking same invigilator on overlapping date/time
+    const clash = examSchedules.find(
+      (ex) =>
+        ex.examDate === examDate &&
+        ex.invigilatorName === invigName &&
+        ((startTime >= ex.startTime && startTime < ex.endTime) || (endTime > ex.startTime && endTime <= ex.endTime))
+    );
+    if (clash) {
+      setScheduleError(`Invigilator clash: ${invigName} is already assigned to ${clash.grade} ${clash.subjectName} (${clash.startTime}–${clash.endTime}).`);
+      return;
+    }
+
+    saveExamSchedule({
+      term: termLabel,
+      examTitle: examTitle.trim() || 'Term Assessment',
+      grade: examGrade,
+      subjectName: examSubject,
+      examDate,
+      startTime,
+      endTime,
+      venue: venue.trim() || 'Classroom',
+      invigilatorId: invig?.id,
+      invigilatorName: invigName,
+      status: 'scheduled',
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header & Sub-Navigation */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">
+              Curriculum Strands, KICD Schemes &amp; Assessment Centre
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Strand-by-strand CBE formative tracking, Schemes &amp; Records of Work coverage, Exam Invigilation Roster, and Mark-Edit Audit Trail.
+            </p>
+          </div>
+          <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 self-start">
+            {termLabel}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2 pt-4">
+          {[
+            { id: 'strands', label: '1. Strand Formative Tracker', icon: BookOpen },
+            { id: 'schemes', label: '2. KICD Schemes & Record of Work', icon: FileCheck2 },
+            { id: 'exams', label: '3. Exam Timetable & Invigilators', icon: CalendarClock },
+            { id: 'audit', label: `4. Mark-Edit Audit Trail (${markEditLogs.length})`, icon: History },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSubTab(tab.id as any)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  active
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* TAB 1: STRAND-BY-STRAND FORMATIVE TRACKER */}
+      {subTab === 'strands' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="text-xs text-slate-500 font-medium">Strands Mastery (At or Above ME)</div>
+              <div className="text-2xl font-black text-emerald-700 mt-1">{strandStats.pctME}%</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{strandStats.atOrAboveME} of {strandStats.matching.length} strand ratings</div>
+            </div>
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="text-xs text-slate-500 font-medium">Learners Needing Strand Support (AE/BE)</div>
+              <div className="text-2xl font-black text-rose-700 mt-1">{strandStats.needingSupport.length}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Flagged for targeted remediation</div>
+            </div>
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <div className="text-xs text-slate-500 font-medium">Active Cohort Size</div>
+              <div className="text-2xl font-black text-indigo-700 mt-1">{gradeLearners.length}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{selectedGrade} · {selectedSubject}</div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade / Stream</label>
+                <select
+                  value={selectedGrade}
+                  onChange={(e) => setSelectedGrade(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
+                >
+                  {grades.map((g) => (
+                    <option key={g.id} value={g.name}>{g.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">CBC Learning Area</label>
+                <select
+                  value={selectedSubject}
+                  onChange={(e) => setSelectedSubject(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
+                >
+                  {subjects.map((s) => (
+                    <option key={s.id} value={s.name}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">KICD Strand</label>
+                <input
+                  type="text"
+                  value={strandTitle}
+                  onChange={(e) => setStrandTitle(e.target.value)}
+                  placeholder="e.g. 1.0 Crop Production"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">KICD Sub-Strand</label>
+                <input
+                  type="text"
+                  value={subStrandTitle}
+                  onChange={(e) => setSubStrandTitle(e.target.value)}
+                  placeholder="e.g. 1.3 Land Preparation"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Formative Observation Note (Applied on Rating Click)</label>
+              <input
+                type="text"
+                value={strandRemarks}
+                onChange={(e) => setStrandRemarks(e.target.value)}
+                placeholder="Optional teacher observation note for this sub-strand..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="py-2.5 px-3 font-bold">Adm / UPI</th>
+                    <th className="py-2.5 px-3 font-bold">Learner Name</th>
+                    <th className="py-2.5 px-3 font-bold">Current Sub-Strand Rating</th>
+                    <th className="py-2.5 px-3 font-bold">Assign CBE Formative Rubric</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {gradeLearners.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-6 text-center text-slate-500">
+                        No active learners found in {selectedGrade}.
+                      </td>
+                    </tr>
+                  ) : (
+                    gradeLearners.map((l) => {
+                      const existing = strandAssessments.find(
+                        (x) =>
+                          x.learnerId === l.id &&
+                          x.term === termLabel &&
+                          x.subjectName === selectedSubject &&
+                          x.subStrand === subStrandTitle.trim()
+                      );
+                      return (
+                        <tr key={l.id} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 font-mono font-semibold text-slate-700">{l.studentId}</td>
+                          <td className="py-2 px-3 font-bold text-slate-900">{l.firstName} {l.lastName}</td>
+                          <td className="py-2 px-3">
+                            {existing ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                <CheckCircle2 className="w-3 h-3" /> {existing.rating}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 italic">Not assessed yet</span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3">
+                            <div className="flex flex-wrap gap-1">
+                              {RUBRIC_OPTIONS.map((rub) => {
+                                const isSelected = existing?.rating === rub;
+                                return (
+                                  <button
+                                    key={rub}
+                                    type="button"
+                                    onClick={() => handleRateLearnerStrand(l.id, rub)}
+                                    className={`px-2 py-1 rounded text-[11px] font-bold border cursor-pointer transition-colors ${
+                                      isSelected
+                                        ? 'bg-indigo-600 text-white border-indigo-600'
+                                        : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'
+                                    }`}
+                                  >
+                                    {rub}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: KICD SCHEMES OF WORK & RECORD OF WORK */}
+      {subTab === 'schemes' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form onSubmit={handleSaveScheme} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">Log Scheme &amp; Record of Work Progress</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade</label>
+                <select value={sowGrade} onChange={(e) => setSowGrade(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                  {grades.map((g) => <option key={g.id} value={g.name}>{g.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Learning Area</label>
+                <select value={sowSubject} onChange={(e) => setSowSubject(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                  {subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Strands Covered / Total</label>
+                <div className="flex items-center gap-1.5">
+                  <input type="number" min={0} value={coveredStrands} onChange={(e) => setCoveredStrands(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                  <span className="text-slate-400">/</span>
+                  <input type="number" min={1} value={totalStrands} onChange={(e) => setTotalStrands(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Sub-Strands Covered / Total</label>
+                <div className="flex items-center gap-1.5">
+                  <input type="number" min={0} value={coveredSubStrands} onChange={(e) => setCoveredSubStrands(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                  <span className="text-slate-400">/</span>
+                  <input type="number" min={1} value={totalSubStrands} onChange={(e) => setTotalSubStrands(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Outcomes Met / Total</label>
+                <div className="flex items-center gap-1.5">
+                  <input type="number" min={0} value={coveredOutcomes} onChange={(e) => setCoveredOutcomes(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                  <span className="text-slate-400">/</span>
+                  <input type="number" min={1} value={totalOutcomes} onChange={(e) => setTotalOutcomes(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Lessons Taught / Total</label>
+                <div className="flex items-center gap-1.5">
+                  <input type="number" min={0} value={taughtLessons} onChange={(e) => setTaughtLessons(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                  <span className="text-slate-400">/</span>
+                  <input type="number" min={1} value={totalLessons} onChange={(e) => setTotalLessons(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Record of Work Remarks</label>
+              <textarea
+                rows={3}
+                value={recordOfWorkNotes}
+                onChange={(e) => setRecordOfWorkNotes(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+            >
+              Save KICD Scheme &amp; Record of Work
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">
+              Tracked Schemes of Work ({schemesOfWork.length})
+            </h2>
+            {schemesOfWork.length === 0 ? (
+              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                No Schemes of Work entries recorded yet. Use the form on the left to log strand and lesson coverage.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {schemesOfWork.map((s) => {
+                  const pct = Math.round((s.taughtLessons / Math.max(1, s.totalLessons)) * 100);
+                  return (
+                    <div key={s.id} className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="font-extrabold text-slate-900 text-xs">{s.grade} · {s.subjectName}</span>
+                          <span className="text-[11px] text-slate-500 ml-2">by {s.teacherName}</span>
+                        </div>
+                        <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">
+                          {pct}% Syllabus Covered
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 text-[11px]">
+                        <div className="bg-white rounded-lg p-2 border border-slate-200">
+                          <span className="text-slate-500 block">Strands</span>
+                          <strong className="text-slate-900">{s.coveredStrands}/{s.totalStrands}</strong>
+                        </div>
+                        <div className="bg-white rounded-lg p-2 border border-slate-200">
+                          <span className="text-slate-500 block">Sub-Strands</span>
+                          <strong className="text-slate-900">{s.coveredSubStrands}/{s.totalSubStrands}</strong>
+                        </div>
+                        <div className="bg-white rounded-lg p-2 border border-slate-200">
+                          <span className="text-slate-500 block">Outcomes</span>
+                          <strong className="text-slate-900">{s.coveredOutcomes}/{s.totalOutcomes}</strong>
+                        </div>
+                        <div className="bg-white rounded-lg p-2 border border-slate-200">
+                          <span className="text-slate-500 block">Lessons</span>
+                          <strong className="text-slate-900">{s.taughtLessons}/{s.totalLessons}</strong>
+                        </div>
+                      </div>
+                      {s.recordOfWorkNotes && (
+                        <p className="text-[11px] text-slate-600 italic">"{s.recordOfWorkNotes}"</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: EXAM TIMETABLE & INVIGILATOR ROSTER */}
+      {subTab === 'exams' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form onSubmit={handleAddExamSchedule} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">Schedule Exam Paper &amp; Invigilator</h2>
+            {scheduleError && (
+              <div className="flex items-start gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{scheduleError}</span>
+              </div>
+            )}
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Examination Cycle Title</label>
+              <input type="text" value={examTitle} onChange={(e) => setExamTitle(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade / Class</label>
+                <select value={examGrade} onChange={(e) => setExamGrade(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                  {grades.map((g) => <option key={g.id} value={g.name}>{g.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Learning Area</label>
+                <select value={examSubject} onChange={(e) => setExamSubject(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                  {subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Date</label>
+                <input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Start</label>
+                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">End</label>
+                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Room / Venue</label>
+                <input type="text" value={venue} onChange={(e) => setVenue(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Assigned Invigilator</label>
+                <select value={invigilatorId} onChange={(e) => setInvigilatorId(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                  {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <button type="submit" className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add to Exam Timetable</span>
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">
+              Official Exam Timetable &amp; Invigilator Roster ({examSchedules.length})
+            </h2>
+            {examSchedules.length === 0 ? (
+              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                No exam sessions scheduled yet. Add papers to generate the clash-checked invigilator roster.
+              </p>
+            ) : (
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-900 text-white">
+                      <th className="py-2 px-3">Date &amp; Time</th>
+                      <th className="py-2 px-3">Grade &amp; Subject</th>
+                      <th className="py-2 px-3">Venue</th>
+                      <th className="py-2 px-3">Invigilator</th>
+                      <th className="py-2 px-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {examSchedules.map((ex) => (
+                      <tr key={ex.id} className="hover:bg-slate-50">
+                        <td className="py-2 px-3 font-medium">
+                          <div>{ex.examDate}</div>
+                          <div className="text-[11px] text-slate-500">{ex.startTime} – {ex.endTime}</div>
+                        </td>
+                        <td className="py-2 px-3">
+                          <div className="font-bold text-slate-900">{ex.grade} · {ex.subjectName}</div>
+                          <div className="text-[11px] text-indigo-600">{ex.examTitle}</div>
+                        </td>
+                        <td className="py-2 px-3 text-slate-600">{ex.venue}</td>
+                        <td className="py-2 px-3 font-semibold text-emerald-700">{ex.invigilatorName}</td>
+                        <td className="py-2 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => deleteExamSchedule(ex.id)}
+                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                            title="Remove paper"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: MARK-EDIT AUDIT TRAIL */}
+      {subTab === 'audit' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">Immutable Mark-Edit Audit Trail</h2>
+            <p className="text-xs text-slate-500">Every post-entry score adjustment is logged with previous mark, new mark, editor name, role, and timestamp.</p>
+          </div>
+          {markEditLogs.length === 0 ? (
+            <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4">
+              No mark modifications have been recorded yet. Whenever a teacher or Exam Council officer edits an existing score, the change appears here automatically.
+            </div>
+          ) : (
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="py-2 px-3">Timestamp</th>
+                    <th className="py-2 px-3">Learner &amp; Grade</th>
+                    <th className="py-2 px-3">Subject &amp; Component</th>
+                    <th className="py-2 px-3">Change</th>
+                    <th className="py-2 px-3">Edited By</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {markEditLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50">
+                      <td className="py-2 px-3 font-mono text-[11px] text-slate-500">{new Date(log.editedAt).toLocaleString()}</td>
+                      <td className="py-2 px-3 font-bold text-slate-900">{log.learnerName} <span className="font-normal text-slate-500">({log.grade})</span></td>
+                      <td className="py-2 px-3">{log.subjectName} · <span className="font-semibold">{log.fieldEdited}</span></td>
+                      <td className="py-2 px-3">
+                        <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold line-through mr-1.5">{log.previousValue}</span>
+                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">{log.newValue}</span>
+                      </td>
+                      <td className="py-2 px-3 font-semibold text-slate-700">{log.editedBy} ({log.editedByRole})</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

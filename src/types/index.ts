@@ -407,3 +407,114 @@ export interface LoginResult {
   };
 }
 
+
+
+// === SCHOOLBRIDGE PARITY UPGRADE: PHASE 1 TYPES ===
+export type StaffDesignation = OwnerDesignation;
+export type SchoolWing = 'all' | 'primary' | 'junior';
+
+export interface StrandAssessment {
+  id: string;
+  learnerId: string;
+  grade: string;
+  term: string;
+  subjectName: string;
+  strand: string;
+  subStrand: string;
+  rating: CompetencyGrade;
+  remarks?: string;
+  assessedBy: string;
+  assessedAt: string;
+  schoolId?: string;
+}
+
+export interface SchemeOfWorkEntry {
+  id: string;
+  grade: string;
+  term: string;
+  subjectName: string;
+  teacherId?: string;
+  teacherName: string;
+  totalStrands: number;
+  coveredStrands: number;
+  totalSubStrands: number;
+  coveredSubStrands: number;
+  totalOutcomes: number;
+  coveredOutcomes: number;
+  totalLessons: number;
+  taughtLessons: number;
+  recordOfWorkNotes: string;
+  lastUpdated: string;
+  schoolId?: string;
+}
+
+export interface ExamScheduleEntry {
+  id: string;
+  term: string;
+  examTitle: string;
+  grade: string;
+  subjectName: string;
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  venue: string;
+  invigilatorId?: string;
+  invigilatorName: string;
+  status: 'scheduled' | 'in_progress' | 'completed';
+  schoolId?: string;
+}
+
+export interface MarkEditAuditRecord {
+  id: string;
+  learnerId: string;
+  learnerName: string;
+  grade: string;
+  term: string;
+  subjectName: string;
+  fieldEdited: string;
+  previousValue: number;
+  newValue: number;
+  editedBy: string;
+  editedByRole: string;
+  editedAt: string;
+  schoolId?: string;
+}
+
+export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+
+export interface TimetableSlot {
+  id: string;
+  grade: string;
+  day: DayOfWeek;
+  lessonNumber: number; // 1 to 8
+  timeRange: string; // e.g. '08:20 - 09:00'
+  subjectName: string;
+  teacherId: string;
+  teacherName: string;
+  room?: string;
+  schoolId?: string;
+}
+
+export interface SubstituteLog {
+  id: string;
+  date: string;
+  grade: string;
+  lessonNumber: number;
+  subjectName: string;
+  absentTeacherName: string;
+  substituteTeacherId: string;
+  substituteTeacherName: string;
+  reason: string;
+  assignedBy: string;
+  schoolId?: string;
+}
+
+export interface LearnerRecord {
+  coCurriculars?: string[];
+  cbePathwayPreference?: 'STEM' | 'Social Sciences' | 'Arts & Sports Science' | 'Undecided';
+}
+
+export interface SchoolProfile {
+  closingDate?: string;
+  nextTermOpeningDate?: string;
+}

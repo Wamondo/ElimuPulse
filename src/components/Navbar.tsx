@@ -204,12 +204,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           { id: 'learners', label: `Class Learners (${gradeLabel})` },
           { id: 'attendance', label: `Roll Call (${gradeLabel})` },
           { id: 'scorecards', label: `Class Broadsheet & Scores` },
+          { id: 'curriculum', label: 'Strands & Schemes' },
+          { id: 'timetable', label: 'Class Timetable' },
           { id: 'fees', label: 'Class Fees Standing' },
         ];
       }
       return [
         { id: 'dashboard', label: 'Teacher Dashboard' },
         { id: 'scorecards', label: 'Subject Scoresheet' },
+        { id: 'curriculum', label: 'Strands & Schemes' },
+        { id: 'timetable', label: 'My Timetable' },
         { id: 'learners', label: 'Enrolled Learners' },
         { id: 'attendance', label: 'Attendance' },
       ];
@@ -221,6 +225,8 @@ export const Navbar: React.FC<NavbarProps> = ({
       { id: 'fees', label: 'Tuition & Fees' },
       { id: 'reminders', label: 'Automated Reminders' },
       { id: 'scorecards', label: 'Broadsheets & Scores' },
+      { id: 'curriculum', label: 'Strands & Exams' },
+      { id: 'timetable', label: 'Timetable' },
       { id: 'attendance', label: 'Attendance' },
       { id: 'reports', label: 'Monthly Reports' },
     ];

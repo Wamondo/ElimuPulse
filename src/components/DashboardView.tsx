@@ -3067,7 +3067,197 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Institutional Structure Overview Widget */}
+      {/* ACADEMIC_INTELLIGENCE_DASHBOARD_P3 */}
+        {(() => {
+          const visibleCards = (scoreCards || []).filter((sc) => {
+            if (!sc || sc.isExamAbsent) return false;
+            const l = learners.find((x) => x.id === sc.learnerId);
+            if (!l) return true;
+            const isJss = /grade\s*(7|8|9)|jss|junior/i.test(l.grade || '');
+            if (currentUser?.role === 'teacher' && currentUser?.teacherType === 'class_teacher' && currentUser?.teacherGrade) {
+              return (l.grade || '').toLowerCase() === currentUser.teacherGrade.toLowerCase();
+            }
+            const desig = currentUser?.isOwner ? (currentUser.ownerDesignation || 'owner') : (currentUser?.adminDesignation || currentUser?.designation || 'hoi');
+            if (desig === 'senior_teacher') {
+              const wing = currentUser?.wing || 'all';
+              if (wing === 'primary') return !isJss;
+              if (wing === 'junior') return isJss;
+            }
+            return true;
+          });
+
+          const evaluatedCount = visibleCards.length;
+          const schoolMean = evaluatedCount > 0
+            ? Number((visibleCards.reduce((sum, c) => sum + (c.averageScore || 0), 0) / evaluatedCount).toFixed(1))
+            : 0;
+
+          let passCount = 0;
+          let highPerfCount = 0;
+          const atRiskList = [];
+          let openerSum = 0, openerCount = 0;
+          let midSum = 0, midCount = 0;
+          let examSum = 0, examCount = 0;
+
+          visibleCards.forEach((sc) => {
+            const learnerObj = learners.find((x) => x.id === sc.learnerId);
+            const learnerName = learnerObj ? `${learnerObj.firstName} ${learnerObj.lastName}` : sc.learnerId;
+            const gradeLabel = learnerObj?.grade || 'Class';
+            const avg = Number(sc.averageScore || 0);
+
+            if (avg >= 41) passCount += 1;
+            if (avg >= 75) highPerfCount += 1;
+
+            const hasLowSubject = (sc.subjects || []).some((s) => s.letterGrade === 'BE1' || s.letterGrade === 'BE2');
+            if (avg < 50 || hasLowSubject) {
+              atRiskList.push({
+                id: sc.learnerId,
+                name: learnerName,
+                grade: gradeLabel,
+                avg,
+                reason: avg < 50 ? `Mean ${avg.toFixed(1)}% (<50%)` : 'BE1/BE2 Competency Alert',
+              });
+            }
+
+            (sc.subjects || []).forEach((sub) => {
+              if (typeof sub.catScore === 'number') { openerSum += sub.catScore; openerCount += 1; }
+              if (typeof sub.midTermScore === 'number') { midSum += sub.midTermScore; midCount += 1; }
+              if (typeof sub.finalExamScore === 'number') { examSum += sub.finalExamScore; examCount += 1; }
+            });
+          });
+
+          const passRate = evaluatedCount > 0 ? Math.round((passCount / evaluatedCount) * 100) : 0;
+          const highRate = evaluatedCount > 0 ? Math.round((highPerfCount / evaluatedCount) * 100) : 0;
+
+          const openerAvg = openerCount > 0 ? Math.min(100, Math.round((openerSum / openerCount) * 3.33)) : 0;
+          const midAvg = midCount > 0 ? Math.min(100, Math.round((midSum / midCount) * 3.33)) : 0;
+          const endAvg = examCount > 0 ? Math.min(100, Math.round((examSum / examCount) * 4.0)) : 0;
+
+          const pendingSubmissions = (subjectSubmissions || []).filter((sub) => sub.status !== 'submitted');
+
+          return (
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span>Academic Intelligence & CBE Attainment Pulse</span>
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      {evaluatedCount} Scorecards Evaluated
+                    </span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Exam-type performance breakdown, high achievers, at-risk learner watchlist, and unassessed subject tracking.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => onNavigateTab('broadsheet')}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    Open Broadsheets
+                  </button>
+                  <button
+                    onClick={() => onNavigateTab('scorecards')}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer"
+                  >
+                    Report Cards PDF
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <div className="text-[11px] font-medium text-slate-500">School Mean Score</div>
+                  <div className="text-xl font-bold text-slate-900 mt-0.5">{schoolMean}%</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">Across active scorecards</div>
+                </div>
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                  <div className="text-[11px] font-medium text-emerald-700">Pass Rate (≥ME2 / 41%+)</div>
+                  <div className="text-xl font-bold text-emerald-800 mt-0.5">{passRate}%</div>
+                  <div className="text-[11px] text-emerald-700 mt-0.5">{passCount} of {evaluatedCount} learners</div>
+                </div>
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3">
+                  <div className="text-[11px] font-medium text-indigo-700">High Performers (EE1/EE2)</div>
+                  <div className="text-xl font-bold text-indigo-800 mt-0.5">{highPerfCount}</div>
+                  <div className="text-[11px] text-indigo-700 mt-0.5">{highRate}% distinction rate</div>
+                </div>
+                <div className="rounded-lg border border-rose-200 bg-rose-50/60 p-3">
+                  <div className="text-[11px] font-medium text-rose-700">At-Risk Learners (&lt;50% / BE)</div>
+                  <div className="text-xl font-bold text-rose-800 mt-0.5">{atRiskList.length}</div>
+                  <div className="text-[11px] text-rose-700 mt-0.5">Needs intervention &amp; support</div>
+                </div>
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 col-span-2 lg:col-span-1">
+                  <div className="text-[11px] font-medium text-amber-800">Unassessed / Pending Marks</div>
+                  <div className="text-xl font-bold text-amber-900 mt-0.5">{pendingSubmissions.length}</div>
+                  <div className="text-[11px] text-amber-800 mt-0.5">
+                    {(assessments || []).length} active exam cycle(s)
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-6 rounded-lg border border-slate-200 p-3.5 bg-slate-50/40">
+                  <div className="text-xs font-bold text-slate-800 mb-3">
+                    Performance by Exam Assessment Cycle (Normalized %)
+                  </div>
+                  <div className="space-y-3">
+                    {[
+                      { label: 'Opener / Continuous Assessment (Test 1)', pct: openerAvg, color: 'bg-sky-600' },
+                      { label: 'Mid-Term Evaluation (Test 2)', pct: midAvg, color: 'bg-indigo-600' },
+                      { label: 'End-of-Term Summative Exam (Test 3)', pct: endAvg, color: 'bg-emerald-600' },
+                    ].map((item) => (
+                      <div key={item.label}>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="font-medium text-slate-700">{item.label}</span>
+                          <span className="font-bold text-slate-900">{item.pct}%</span>
+                        </div>
+                        <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full ${item.color} rounded-full transition-all duration-300`}
+                            style={{ width: `${Math.max(2, Math.min(100, item.pct))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-6 rounded-lg border border-slate-200 p-3.5 bg-white">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <span className="text-xs font-bold text-slate-800">
+                      At-Risk Learners Watchlist ({atRiskList.length})
+                    </span>
+                    {pendingSubmissions.length > 0 && (
+                      <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                        {pendingSubmissions[0].grade} · {pendingSubmissions[0].subjectName} pending
+                      </span>
+                    )}
+                  </div>
+                  {atRiskList.length === 0 ? (
+                    <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                      No learners currently flagged below 50% or in BE1/BE2 across evaluated scorecards.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 max-h-36 overflow-y-auto pr-1">
+                      {atRiskList.slice(0, 6).map((ar) => (
+                        <div key={ar.id} className="py-1.5 flex items-center justify-between text-xs">
+                          <div>
+                            <span className="font-semibold text-slate-900">{ar.name}</span>
+                            <span className="text-slate-500 ml-2">{ar.grade}</span>
+                          </div>
+                          <span className="font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">
+                            {ar.reason}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Institutional Structure Overview Widget */}
       {(currentUser?.role === 'admin' || currentUser?.isOwner) && (
         <div className="bg-linear-to-r from-indigo-900 via-indigo-800 to-slate-900 rounded-xl p-5 text-white text-xs border border-indigo-700/50 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

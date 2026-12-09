@@ -32,6 +32,30 @@
         "$otherNode": {
           ".read": true,
           ".write": "newData.exists()"
+        },
+        "strandAssessments": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "schemesOfWork": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "examSchedules": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "markEditLogs": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "timetableSlots": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "substituteLogs": {
+          ".read": "auth != null",
+          ".write": "auth != null"
         }
       }
     },

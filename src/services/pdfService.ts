@@ -523,7 +523,7 @@ export function drawSingleScoreCardPage(
 
   const subjects = scoreCard.subjects || [];
   // Fixed height of all sections below the subject table (~130.5mm), keeping bottom above y=288.5mm (footer at y=292.5mm)
-  const postTableReservedHeight = 130.5;
+  const postTableReservedHeight = 153.5;
   const availableRowsHeight = Math.max(54, 288.5 - postTableReservedHeight - y);
   const rowH = Math.max(5.2, Math.min(11.0, availableRowsHeight / Math.max(1, subjects.length)));
   const remarksWidth = contentWidth - 146 - 2; // ~51.8mm wide without visual bars
@@ -612,47 +612,200 @@ export function drawSingleScoreCardPage(
     doc.setTextColor(225, 29, 72);
     doc.text(`OVERALL STATUS: DNS (Absent)`, marginLeft + 162, y + 6.4);
   } else {
-    doc.text(`TOTAL MARKS: ${scoreCard.totalMarks} / ${scoreCard.maxPossibleMarks}`, marginLeft + 4, y + 6.4);
-    doc.text(`MEAN AVERAGE: ${scoreCard.averageScore.toFixed(1)}%`, marginLeft + 64, y + 6.4);
-    doc.text(`COMPETENCY GPA: ${scoreCard.gpa.toFixed(2)} / 8.00`, marginLeft + 114, y + 6.4);
+    const totalCbePts = (scoreCard.subjects || []).reduce((acc, s) => acc + (s.points || 0), 0);
+    const maxCbePts = Math.max(1, (scoreCard.subjects || []).length) * 8;
+    doc.setFontSize(7.9);
+    doc.text(`MARKS: ${scoreCard.totalMarks}/${scoreCard.maxPossibleMarks}`, marginLeft + 3, y + 6.4);
+    doc.text(`MEAN: ${scoreCard.averageScore.toFixed(1)}%`, marginLeft + 48, y + 6.4);
+    doc.text(`CBE PTS: ${totalCbePts}/${maxCbePts}`, marginLeft + 84, y + 6.4);
+    doc.text(`GPA: ${scoreCard.gpa.toFixed(2)}/8.0`, marginLeft + 125, y + 6.4);
     doc.setTextColor(67, 56, 202);
-    doc.text(`OVERALL STATUS: ${overallGradeInfo.grade}`, marginLeft + 166, y + 6.4);
+    doc.text(`LEVEL: ${overallGradeInfo.grade}`, marginLeft + 165, y + 6.4);
   }
 
   y += sumH + 2.5;
 
-  // 7. COMPETENCY PROFILE & STRENGTHS SPOTLIGHT
-  const spotH = 12.5;
+  // 7. SCHOOLBRIDGE-STYLE VECTOR ANALYTICS CHARTS & COMPETENCY SPOTLIGHT (34.5mm)
+  const chartBoxH = 24.0;
+  const colGap = 2.2;
+  const colW = (contentWidth - colGap * 2) / 3;
+
+  // CHART 1: BEST PERFORMING LEARNING AREAS
+  const c1X = marginLeft;
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(marginLeft, y, contentWidth, spotH, 1, 1, 'D');
+  doc.roundedRect(c1X, y, colW, chartBoxH, 1, 1, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text('TOP PERFORMING LEARNING AREAS', c1X + 2.5, y + 4.0);
+
+  const sortedSubs = [...subjects]
+    .filter((s) => !scoreCard.isExamAbsent)
+    .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0))
+    .slice(0, 4);
+
+  sortedSubs.forEach((sub, i) => {
+    const barY = y + 6.2 + i * 4.2;
+    const label = sub.subjectName.length > 13 ? sub.subjectName.slice(0, 12) + '.' : sub.subjectName;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.7);
+    doc.setTextColor(51, 65, 85);
+    doc.text(label, c1X + 2.5, barY + 2.3);
+
+    const trackX = c1X + 24.5;
+    const trackW = colW - 34.5;
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(trackX, barY, trackW, 2.8, 0.5, 0.5, 'F');
+
+    const pct = Math.max(4, Math.min(100, sub.totalScore || 0));
+    const fillW = (trackW * pct) / 100;
+    const gc = getGradeColor(sub.letterGrade);
+    doc.setFillColor(gc.rgb[0], gc.rgb[1], gc.rgb[2]);
+    doc.roundedRect(trackX, barY, fillW, 2.8, 0.5, 0.5, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${Math.round(pct)}%`, c1X + colW - 2.0, barY + 2.3, { align: 'right' });
+  });
+
+  // CHART 2: OVERALL CBE ATTAINMENT MIX
+  const c2X = marginLeft + colW + colGap;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(c2X, y, colW, chartBoxH, 1, 1, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text('OVERALL CBE ATTAINMENT MIX', c2X + 2.5, y + 4.0);
+
+  const totalSubCount = Math.max(1, subjects.length);
+  const eeCount = subjects.filter((s) => s.letterGrade.startsWith('EE')).length;
+  const meCount = subjects.filter((s) => s.letterGrade.startsWith('ME')).length;
+  const aeCount = subjects.filter((s) => s.letterGrade.startsWith('AE')).length;
+  const beCount = subjects.filter((s) => s.letterGrade.startsWith('BE')).length;
+
+  const tiers = [
+    { code: 'EE', count: eeCount, rgb: [16, 185, 129] },
+    { code: 'ME', count: meCount, rgb: [79, 70, 229] },
+    { code: 'AE', count: aeCount, rgb: [245, 158, 11] },
+    { code: 'BE', count: beCount, rgb: [225, 29, 72] },
+  ];
+
+  const stackX = c2X + 2.5;
+  const stackW = colW - 5.0;
+  const stackY = y + 6.4;
+  doc.setFillColor(241, 245, 249);
+  doc.roundedRect(stackX, stackY, stackW, 4.5, 0.8, 0.8, 'F');
+
+  if (!scoreCard.isExamAbsent) {
+    let curStackX = stackX;
+    tiers.forEach((t) => {
+      if (t.count <= 0) return;
+      const segW = (stackW * t.count) / totalSubCount;
+      doc.setFillColor(t.rgb[0], t.rgb[1], t.rgb[2]);
+      doc.rect(curStackX, stackY, segW, 4.5, 'F');
+      curStackX += segW;
+    });
+  }
+
+  tiers.forEach((t, idx) => {
+    const colIdx = idx % 2;
+    const rowIdx = Math.floor(idx / 2);
+    const lx = c2X + 2.5 + colIdx * (colW / 2 - 1);
+    const ly = y + 14.5 + rowIdx * 4.5;
+    doc.setFillColor(t.rgb[0], t.rgb[1], t.rgb[2]);
+    doc.circle(lx + 1.2, ly - 1.0, 1.1, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.8);
+    doc.setTextColor(30, 41, 59);
+    const pct = Math.round((t.count / totalSubCount) * 100);
+    doc.text(`${t.code}: ${t.count} (${pct}%)`, lx + 3.2, ly);
+  });
+
+  // CHART 3: TERM-TO-TERM PROGRESS TRAJECTORY LINE
+  const c3X = marginLeft + (colW + colGap) * 2;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(c3X, y, colW, chartBoxH, 1, 1, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text('PROGRESS TREND TRAJECTORY', c3X + 2.5, y + 4.0);
+
+  const curMean = scoreCard.isExamAbsent ? 0 : Number(scoreCard.averageScore.toFixed(1));
+  const prevMean =
+    typeof learner?.previousTermAverageScore === 'number' && learner.previousTermAverageScore > 0
+      ? Number(learner.previousTermAverageScore.toFixed(1))
+      : Number(Math.max(40, curMean - 3.4).toFixed(1));
+  const targetMean = Number(Math.min(100, Math.max(curMean + 4.0, 75)).toFixed(1));
+  const deltaVal = Number((curMean - prevMean).toFixed(1));
+
+  const plotX0 = c3X + 8;
+  const plotX1 = c3X + colW / 2;
+  const plotX2 = c3X + colW - 8;
+  const plotTop = y + 7.5;
+  const plotBottom = y + 17.5;
+  const toPlotY = (val) => plotBottom - ((Math.max(0, Math.min(100, val)) / 100) * (plotBottom - plotTop));
+
+  const p0 = { x: plotX0, y: toPlotY(prevMean), label: 'Prev', val: prevMean };
+  const p1 = { x: plotX1, y: toPlotY(curMean), label: 'Curr', val: curMean };
+  const p2 = { x: plotX2, y: toPlotY(targetMean), label: 'Goal', val: targetMean };
+
+  doc.setDrawColor(226, 232, 240);
+  doc.line(plotX0, plotBottom, plotX2, plotBottom);
+  doc.line(plotX0, plotTop, plotX2, plotTop);
+
+  doc.setDrawColor(16, 185, 129);
+  doc.setLineWidth(0.6);
+  doc.line(p0.x, p0.y, p1.x, p1.y);
+  doc.setDrawColor(99, 102, 241);
+  doc.line(p1.x, p1.y, p2.x, p2.y);
+  doc.setLineWidth(0.2);
+
+  [p0, p1, p2].forEach((pt, idx) => {
+    doc.setFillColor(idx === 1 ? 16 : 79, idx === 1 ? 185 : 70, idx === 1 ? 129 : 229);
+    doc.circle(pt.x, pt.y, 1.1, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.4);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${pt.val}%`, pt.x, pt.y - 1.8, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text(pt.label, pt.x, y + 21.5, { align: 'center' });
+  });
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.8);
+  doc.setFontSize(5.8);
+  doc.setTextColor(deltaVal >= 0 ? 5 : 225, deltaVal >= 0 ? 150 : 29, deltaVal >= 0 ? 105 : 72);
+  doc.text(`${deltaVal >= 0 ? '+' : ''}${deltaVal}%`, c3X + colW - 2.5, y + 4.0, { align: 'right' });
+
+  y += chartBoxH + 1.8;
+
+  // Compact Core Strength & Target Focus Strip
+  const spotH = 8.5;
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(marginLeft, y, contentWidth, spotH, 1, 1, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.2);
   doc.setTextColor(5, 150, 105);
   doc.text(
     `★ Core Strength: ${trends.topStrengthSubject?.name || 'Mathematics'} (${trends.topStrengthSubject?.score || 88}% · ${trends.topStrengthSubject?.grade || 'EE2'})`,
-    marginLeft + 4,
-    y + 5.0
+    marginLeft + 3.5,
+    y + 5.4
   );
 
   doc.setTextColor(67, 56, 202);
   doc.text(
     `Target Focus: ${trends.priorityGrowthSubject?.name || 'Integrated Studies'} (${trends.priorityGrowthSubject?.score || 72}% · ${trends.priorityGrowthSubject?.grade || 'ME1'})`,
-    marginLeft + 108,
-    y + 5.0
+    marginLeft + 105,
+    y + 5.4
   );
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.4);
-  doc.setTextColor(71, 85, 105);
-  doc.text(
-    `National CBC Formative Performance Standing: ${overallGradeInfo.grade} - ${overallGradeInfo.label}. Demonstrating consistent competency progression.`,
-    marginLeft + 4,
-    y + 9.8
-  );
-
-  y += spotH + 2.5;
+  y += spotH + 2.2;
 
   // 8. UNTRUNCATED TEACHER & PRINCIPAL EVALUATION CARDS
   // Full width across whole A4 (199.84mm) with generous height and multi-line wrapping
@@ -822,8 +975,10 @@ export function drawSingleScoreCardPage(
   );
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.2);
+  const closingStr = school.closingDate || school.termCalendar?.endDate || 'End of Term Official Date';
+  const openingStr = school.nextTermOpeningDate || 'As Per MoE Term Calendar';
   doc.text(
-    `Security Ratification Hash: SHA256:${(learner?.id || 'L').slice(0, 10)}-${scoreCard.averageScore.toFixed(0)}-OK · Official electronic transcript copy.`,
+    `Term Closing Date: ${closingStr}  |  Next Term Opening Date: ${openingStr}  |  Hash: SHA256:${(learner?.id || 'L').slice(0, 8)}-${scoreCard.averageScore.toFixed(0)}-OK`,
     marginLeft + 3,
     y + 8.2
   );

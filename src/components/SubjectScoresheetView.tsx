@@ -52,6 +52,7 @@ export const SubjectScoresheetView: React.FC = () => {
     learners,
     scoreCards,
     saveScoreCard,
+    logMarkEdit,
     currentUser,
     schoolProfile,
     teachers,
@@ -662,6 +663,22 @@ export const SubjectScoresheetView: React.FC = () => {
         subjects: updatedSubjects,
       };
 
+      const prevSub = existingCard?.subjects?.find((s) => s.subjectName === selectedSubject);
+      const nextSub = updatedSubjects.find((s) => s.subjectName === selectedSubject);
+      if (prevSub && nextSub && prevSub.totalScore !== nextSub.totalScore) {
+        logMarkEdit({
+          learnerId: learner.id,
+          learnerName: `${learner.firstName} ${learner.lastName}`,
+          grade: selectedGrade,
+          term: selectedTerm,
+          subjectName: selectedSubject,
+          fieldEdited: 'Total Score',
+          previousValue: prevSub.totalScore,
+          newValue: nextSub.totalScore,
+          editedBy: evaluatorName,
+          editedByRole: currentUser?.role || 'teacher',
+        });
+      }
       saveScoreCard(newCard);
       savedCount++;
     });

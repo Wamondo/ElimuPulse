@@ -22,6 +22,12 @@ import {
   AttendanceStatus,
   OwnerDeviceLock,
   LoginResult,
+  StrandAssessment,
+  SchemeOfWorkEntry,
+  ExamScheduleEntry,
+  MarkEditAuditRecord,
+  TimetableSlot,
+  SubstituteLog,
 } from '../types';
 import {
   INITIAL_USER_SESSIONS,
@@ -245,6 +251,21 @@ interface AppContextType {
     parents?: ParentRecord[];
     grades?: GradeLevel[];
   }) => { teachersCount: number; learnersCount: number; parentsCount: number };
+  // SchoolBridge Parity Phase 1 Collections & Helpers
+  strandAssessments: StrandAssessment[];
+  saveStrandAssessment: (entry: Omit<StrandAssessment, 'id' | 'schoolId'> & { id?: string }) => void;
+  schemesOfWork: SchemeOfWorkEntry[];
+  saveSchemeOfWork: (entry: Omit<SchemeOfWorkEntry, 'id' | 'schoolId'> & { id?: string }) => void;
+  examSchedules: ExamScheduleEntry[];
+  saveExamSchedule: (entry: Omit<ExamScheduleEntry, 'id' | 'schoolId'> & { id?: string }) => void;
+  deleteExamSchedule: (id: string) => void;
+  markEditLogs: MarkEditAuditRecord[];
+  logMarkEdit: (entry: Omit<MarkEditAuditRecord, 'id' | 'editedAt' | 'schoolId'>) => void;
+  timetableSlots: TimetableSlot[];
+  saveTimetableSlot: (entry: Omit<TimetableSlot, 'id' | 'schoolId'> & { id?: string }) => void;
+  deleteTimetableSlot: (id: string) => void;
+  substituteLogs: SubstituteLog[];
+  saveSubstituteLog: (entry: Omit<SubstituteLog, 'id' | 'schoolId'>) => void;
   resetToDefault: () => void;
 }
 
@@ -404,6 +425,67 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     return [];
   });
+
+
+  const [strandAssessments, setStrandAssessments] = useState<StrandAssessment[]>(() => {
+    try {
+      const s = localStorage.getItem(`${STORAGE_KEY_PREFIX}strand_assessments`);
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(`${STORAGE_KEY_PREFIX}strand_assessments`, JSON.stringify(strandAssessments)); } catch {}
+  }, [strandAssessments]);
+
+  const [schemesOfWork, setSchemesOfWork] = useState<SchemeOfWorkEntry[]>(() => {
+    try {
+      const s = localStorage.getItem(`${STORAGE_KEY_PREFIX}schemes_of_work`);
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(`${STORAGE_KEY_PREFIX}schemes_of_work`, JSON.stringify(schemesOfWork)); } catch {}
+  }, [schemesOfWork]);
+
+  const [examSchedules, setExamSchedules] = useState<ExamScheduleEntry[]>(() => {
+    try {
+      const s = localStorage.getItem(`${STORAGE_KEY_PREFIX}exam_schedules`);
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(`${STORAGE_KEY_PREFIX}exam_schedules`, JSON.stringify(examSchedules)); } catch {}
+  }, [examSchedules]);
+
+  const [markEditLogs, setMarkEditLogs] = useState<MarkEditAuditRecord[]>(() => {
+    try {
+      const s = localStorage.getItem(`${STORAGE_KEY_PREFIX}mark_edit_logs`);
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(`${STORAGE_KEY_PREFIX}mark_edit_logs`, JSON.stringify(markEditLogs)); } catch {}
+  }, [markEditLogs]);
+
+  const [timetableSlots, setTimetableSlots] = useState<TimetableSlot[]>(() => {
+    try {
+      const s = localStorage.getItem(`${STORAGE_KEY_PREFIX}timetable_slots`);
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(`${STORAGE_KEY_PREFIX}timetable_slots`, JSON.stringify(timetableSlots)); } catch {}
+  }, [timetableSlots]);
+
+  const [substituteLogs, setSubstituteLogs] = useState<SubstituteLog[]>(() => {
+    try {
+      const s = localStorage.getItem(`${STORAGE_KEY_PREFIX}substitute_logs`);
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(`${STORAGE_KEY_PREFIX}substitute_logs`, JSON.stringify(substituteLogs)); } catch {}
+  }, [substituteLogs]);
 
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() => {
     const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}audit_logs`);
@@ -3670,6 +3752,123 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     () => subjectSubmissions.filter((s) => (s.schoolId || 'sch-001') === currentSchoolId),
     [subjectSubmissions, currentSchoolId]
   );
+
+  const saveStrandAssessment = (entry: Omit<StrandAssessment, 'id' | 'schoolId'> & { id?: string }) => {
+    const id = entry.id || `str-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const record: StrandAssessment = { ...entry, id, schoolId: currentSchoolId };
+    setStrandAssessments((prev) => {
+      const idx = prev.findIndex((x) => x.id === id || (x.learnerId === entry.learnerId && x.term === entry.term && x.subjectName === entry.subjectName && x.subStrand === entry.subStrand));
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], ...record, id: copy[idx].id };
+        return copy;
+      }
+      return [record, ...prev];
+    });
+    saveDocumentToFirestore('strandAssessments', record.id, record).catch(() => {});
+  };
+
+  const saveSchemeOfWork = (entry: Omit<SchemeOfWorkEntry, 'id' | 'schoolId'> & { id?: string }) => {
+    const id = entry.id || `sow-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const record: SchemeOfWorkEntry = { ...entry, id, schoolId: currentSchoolId };
+    setSchemesOfWork((prev) => {
+      const idx = prev.findIndex((x) => x.id === id || (x.grade === entry.grade && x.term === entry.term && x.subjectName === entry.subjectName));
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], ...record, id: copy[idx].id };
+        return copy;
+      }
+      return [record, ...prev];
+    });
+    saveDocumentToFirestore('schemesOfWork', record.id, record).catch(() => {});
+  };
+
+  const saveExamSchedule = (entry: Omit<ExamScheduleEntry, 'id' | 'schoolId'> & { id?: string }) => {
+    const id = entry.id || `exm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const record: ExamScheduleEntry = { ...entry, id, schoolId: currentSchoolId };
+    setExamSchedules((prev) => {
+      const idx = prev.findIndex((x) => x.id === id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = record;
+        return copy;
+      }
+      return [record, ...prev];
+    });
+    saveDocumentToFirestore('examSchedules', record.id, record).catch(() => {});
+  };
+
+  const deleteExamSchedule = (id: string) => {
+    setExamSchedules((prev) => prev.filter((x) => x.id !== id));
+    deleteDocumentFromFirestore('examSchedules', id).catch(() => {});
+  };
+
+  const logMarkEdit = (entry: Omit<MarkEditAuditRecord, 'id' | 'editedAt' | 'schoolId'>) => {
+    const record: MarkEditAuditRecord = {
+      ...entry,
+      id: `med-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      editedAt: new Date().toISOString(),
+      schoolId: currentSchoolId,
+    };
+    setMarkEditLogs((prev) => [record, ...prev]);
+    saveDocumentToFirestore('markEditLogs', record.id, record).catch(() => {});
+  };
+
+  const saveTimetableSlot = (entry: Omit<TimetableSlot, 'id' | 'schoolId'> & { id?: string }) => {
+    const id = entry.id || `tt-${entry.grade}-${entry.day}-${entry.lessonNumber}`;
+    const record: TimetableSlot = { ...entry, id, schoolId: currentSchoolId };
+    setTimetableSlots((prev) => {
+      const idx = prev.findIndex((x) => x.id === id || (x.grade === entry.grade && x.day === entry.day && x.lessonNumber === entry.lessonNumber && (x.schoolId || 'sch-001') === currentSchoolId));
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = record;
+        return copy;
+      }
+      return [...prev, record];
+    });
+    saveDocumentToFirestore('timetableSlots', record.id, record).catch(() => {});
+  };
+
+  const deleteTimetableSlot = (id: string) => {
+    setTimetableSlots((prev) => prev.filter((x) => x.id !== id));
+    deleteDocumentFromFirestore('timetableSlots', id).catch(() => {});
+  };
+
+  const saveSubstituteLog = (entry: Omit<SubstituteLog, 'id' | 'schoolId'>) => {
+    const record: SubstituteLog = {
+      ...entry,
+      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      schoolId: currentSchoolId,
+    };
+    setSubstituteLogs((prev) => [record, ...prev]);
+    saveDocumentToFirestore('substituteLogs', record.id, record).catch(() => {});
+  };
+
+  const activeStrandAssessments = useMemo(
+    () => strandAssessments.filter((x) => (x.schoolId || 'sch-001') === currentSchoolId),
+    [strandAssessments, currentSchoolId]
+  );
+  const activeSchemesOfWork = useMemo(
+    () => schemesOfWork.filter((x) => (x.schoolId || 'sch-001') === currentSchoolId),
+    [schemesOfWork, currentSchoolId]
+  );
+  const activeExamSchedules = useMemo(
+    () => examSchedules.filter((x) => (x.schoolId || 'sch-001') === currentSchoolId),
+    [examSchedules, currentSchoolId]
+  );
+  const activeMarkEditLogs = useMemo(
+    () => markEditLogs.filter((x) => (x.schoolId || 'sch-001') === currentSchoolId),
+    [markEditLogs, currentSchoolId]
+  );
+  const activeTimetableSlots = useMemo(
+    () => timetableSlots.filter((x) => (x.schoolId || 'sch-001') === currentSchoolId),
+    [timetableSlots, currentSchoolId]
+  );
+  const activeSubstituteLogs = useMemo(
+    () => substituteLogs.filter((x) => (x.schoolId || 'sch-001') === currentSchoolId),
+    [substituteLogs, currentSchoolId]
+  );
+
   const activeAuditLogs = useMemo(
     () => auditLogs.filter((l) => !l.schoolId || l.schoolId === currentSchoolId),
     [auditLogs, currentSchoolId]
@@ -3767,6 +3966,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         firebaseProjectId,
         isSyncingToCloud,
         syncAllDataToFirestore,
+        strandAssessments: activeStrandAssessments,
+        saveStrandAssessment,
+        schemesOfWork: activeSchemesOfWork,
+        saveSchemeOfWork,
+        examSchedules: activeExamSchedules,
+        saveExamSchedule,
+        deleteExamSchedule,
+        markEditLogs: activeMarkEditLogs,
+        logMarkEdit,
+        timetableSlots: activeTimetableSlots,
+        saveTimetableSlot,
+        deleteTimetableSlot,
+        substituteLogs: activeSubstituteLogs,
+        saveSubstituteLog,
       }}
     >
       {children}

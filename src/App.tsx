@@ -13,6 +13,8 @@ import { ScoreCardsView } from './components/ScoreCardsView';
 import { AttendanceRegisterView } from './components/AttendanceRegisterView';
 import { MonthlyReportsView } from './components/MonthlyReportsView';
 import { CounselingLogView } from './components/CounselingLogView';
+import { CurriculumAndExamsView } from './components/CurriculumAndExamsView';
+import { MasterTimetableView } from './components/MasterTimetableView';
 import { SchoolAcademicSetupView } from './components/SchoolAcademicSetupView';
 import { RecordPaymentModal } from './components/RecordPaymentModal';
 import { EnrollLearnerModal } from './components/EnrollLearnerModal';
@@ -328,6 +330,8 @@ const MainLayout: React.FC = () => {
                       { id: 'fees', label: 'Tuition & Fees', desc: 'Fee structures, M-Pesa & bank payments, balances & official receipts', icon: Wallet, color: 'emerald' },
                       { id: 'automated_reminders_nav', tab: 'reminders', label: 'Automated Reminders', desc: 'SMS fee reminders, exam alerts & parent broadcast messages', icon: Bell, color: 'amber' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Subject scoresheets, grade broadsheets & printable CBC scorecards', icon: FileSpreadsheet, color: 'rose' },
+                      { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand tracking, KICD schemes of work, exam invigilation & mark-edit audit', icon: FileSpreadsheet, color: 'indigo' },
+                      { id: 'timetable', label: 'Master Timetable & Load', desc: 'Conflict-free weekly timetable, TSC teacher lesson load & substitute assignments', icon: CalendarCheck, color: 'emerald' },
                       { id: 'attendance', label: 'Attendance', desc: 'Daily roll call, term attendance registers & interruption snapshots', icon: CalendarCheck, color: 'teal' },
                       { id: 'reports', label: 'Monthly Reports', desc: 'Financial summaries, attendance analytics & Ministry/KEMIS compliance reports', icon: BarChart3, color: 'slate' },
                     ];
@@ -396,6 +400,10 @@ const MainLayout: React.FC = () => {
                   ? 'Attendance Register'
                   : activeTab === 'counseling'
                   ? 'Guidance & Career Counseling Vault'
+                  : activeTab === 'curriculum'
+                  ? 'Strands, KICD Schemes & Exam Invigilation'
+                  : activeTab === 'timetable'
+                  ? 'Master Timetable & TSC Workload'
                   : 'Monthly Reports'}
               </span>
             </div>
@@ -439,6 +447,8 @@ const MainLayout: React.FC = () => {
             {activeTab === 'reports' && <MonthlyReportsView />}
 
             {activeTab === 'counseling' && <CounselingLogView />}
+            {activeTab === 'curriculum' && <CurriculumAndExamsView />}
+            {activeTab === 'timetable' && <MasterTimetableView />}
           </div>
         )}
       </main>

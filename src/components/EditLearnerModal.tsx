@@ -63,6 +63,8 @@ export const EditLearnerModal: React.FC<EditLearnerModalProps> = ({
   const [grade, setGrade] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<'Female' | 'Male' | 'Other'>('Female');
+  const [coCurricularsInput, setCoCurricularsInput] = useState<string>((learner?.coCurriculars || []).join(', '));
+  const [cbePathwayPreference, setCbePathwayPreference] = useState<'STEM' | 'Social Sciences' | 'Arts & Sports Science' | 'Undecided'>(learner?.cbePathwayPreference || 'Undecided');
   const [status, setStatus] = useState<'active' | 'graduated' | 'inactive'>('active');
   const [medicalNotes, setMedicalNotes] = useState('');
 
@@ -149,6 +151,8 @@ export const EditLearnerModal: React.FC<EditLearnerModalProps> = ({
         dateOfBirth,
         gender,
         status,
+        coCurriculars: coCurricularsInput.split(',').map((s) => s.trim()).filter(Boolean),
+        cbePathwayPreference,
         emergencyMedicalNotes: medicalNotes.trim() ? medicalNotes.trim() : undefined,
       });
 
