@@ -188,18 +188,36 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
         (l) => l.id === currentUser?.learnerId || (currentUser?.parentId && l.parentId === currentUser?.parentId)
       );
     }
-    if (currentUser?.role === 'teacher') {
-      if (currentUser?.teacherType === 'class_teacher' && currentUser?.teacherGrade) {
-        return learners.filter((l) => l.grade === currentUser?.teacherGrade);
+    if (currentUser?.role === 'teacher' && !currentUser?.isOwner && !currentUser?.adminDesignation) {
+      const matchedT = teachers.find(
+        (t) =>
+          currentUser?.id === `session-teacher-${t.id}` ||
+          (t.name || '').trim().toLowerCase() === (currentUser?.name || '').trim().toLowerCase()
+      );
+      const subjectGradesMap = matchedT?.subjectGrades || {};
+      const subjectTaughtGrades = Array.from(
+        new Set(Object.values(subjectGradesMap).flat().filter(Boolean))
+      );
+      const classTeacherGrade = matchedT?.assignedGrade || currentUser?.teacherGrade;
+
+      if (classTeacherGrade || subjectTaughtGrades.length > 0) {
+        return learners.filter((l) => {
+          if (classTeacherGrade && (l.grade || '').toLowerCase() === classTeacherGrade.toLowerCase()) {
+            return true;
+          }
+          if (subjectTaughtGrades.some((g) => g.trim().toLowerCase() === (l.grade || '').trim().toLowerCase())) {
+            return true;
+          }
+          return false;
+        });
       }
-      if (currentUser?.teacherType === 'subject_teacher' && currentUser.registeredSubjects?.length) {
-        const subjects = currentUser?.registeredSubjects;
+      if (currentUser.registeredSubjects?.length) {
+        const subjects = currentUser.registeredSubjects;
         return learners.filter((l) => {
           const learnerCards = scoreCards.filter((sc) => sc.learnerId === l.id);
-          const hasSubjectInScorecard = learnerCards.some((sc) =>
+          return learnerCards.some((sc) =>
             sc.subjects?.some((sub) => subjects.includes(sub.subjectName))
           );
-          return hasSubjectInScorecard || ['Grade 7A', 'Grade 8A'].includes(l.grade);
         });
       }
     }

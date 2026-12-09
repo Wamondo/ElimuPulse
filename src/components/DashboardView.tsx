@@ -339,6 +339,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     return (
       <div className="space-y-6">
+      {!isPureSubjectTeacher && hasSubjectTeachingAllocation && (
+        <div className="bg-indigo-50/90 border border-indigo-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-indigo-950">
+            <strong>Subject Teaching Allocation:</strong>{' '}
+            {(currentMatchedTeacher?.registeredSubjects || currentUser?.registeredSubjects || []).join(' · ')}
+          </span>
+          <button
+            type="button"
+            onClick={() => setTeacherWorkspaceMode('subject_teaching')}
+            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
+          >
+            Switch to My Teaching Subjects &amp; Mark Entry →
+          </button>
+        </div>
+      )}
         {/* Parent Welcome Banner */}
         <div className="bg-white rounded-xl p-6 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -1069,7 +1084,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // =====================
   // 3. SUBJECT TEACHER SPECIFIC DASHBOARD VIEW
   // =====================
-  if (currentUser?.role === 'teacher' && currentUser?.teacherType === 'subject_teacher') {
+  const currentMatchedTeacher = teachers.find(
+    (t) =>
+      currentUser?.id === `session-teacher-${t.id}` ||
+      (t.name || '').trim().toLowerCase() === (currentUser?.name || '').trim().toLowerCase()
+  );
+  const hasSubjectTeachingAllocation = Boolean(
+    (currentMatchedTeacher?.registeredSubjects && currentMatchedTeacher.registeredSubjects.length > 0) ||
+    (currentUser?.registeredSubjects && currentUser.registeredSubjects.length > 0)
+  );
+  const isPureSubjectTeacher = currentUser?.role === 'teacher' && currentUser?.teacherType === 'subject_teacher';
+
+  if (isPureSubjectTeacher || (teacherWorkspaceMode === 'subject_teaching' && hasSubjectTeachingAllocation)) {
     const matchedTeacher = teachers.find(
       (t) =>
         currentUser?.id === `session-teacher-${t.id}` ||
@@ -1122,8 +1148,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>Departmental Assessment Workspace</span>
               <span aria-hidden="true">·</span>
               <span className="font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                Subject Teacher
+                Subject Teacher Workspace
               </span>
+              {!isPureSubjectTeacher && (
+                <button
+                  type="button"
+                  onClick={() => setTeacherWorkspaceMode('role')}
+                  className="ml-2 px-2.5 py-0.5 rounded bg-slate-900 text-white font-bold hover:bg-slate-800 cursor-pointer"
+                >
+                  ← Back to Admin / Class View
+                </button>
+              )}
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               Welcome, {currentUser?.name}

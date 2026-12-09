@@ -2647,14 +2647,14 @@ export const SchoolAcademicSetupView: React.FC = () => {
                     })}
                 </div>
 
-                {teacherForm.teacherType === 'subject_teacher' && (teacherForm.registeredSubjects || []).length > 0 && (
+                {(teacherForm.registeredSubjects || []).length > 0 && (
                   <div className="mt-3 p-3 rounded-lg bg-indigo-50/70 border border-indigo-200 space-y-2.5">
                     <div>
                       <p className="text-[11px] font-bold text-indigo-950">
                         Assigned Grades per Registered Learning Area *
                       </p>
                       <p className="text-[10px] text-indigo-800">
-                        Select the exact grade(s) this subject teacher teaches for each learning area.
+                        Select the exact grade(s) this staff member teaches for each learning area (applies to all teachers regardless of administrative title).
                       </p>
                     </div>
                     {(teacherForm.registeredSubjects || []).map((subjName) => {
