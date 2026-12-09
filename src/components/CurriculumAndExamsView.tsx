@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { getSubjectsForGrade } from '../services/gradingService';
 import { CompetencyGrade } from '../types';
 import { BookOpen, FileCheck2, CalendarClock, History, Plus, Trash2, CheckCircle2, AlertTriangle, Upload, FileText } from 'lucide-react';
 import { parseSchemeOfWorkFile, ParsedSchemeSummary } from '../services/schemeParserService';
@@ -27,8 +28,8 @@ export const CurriculumAndExamsView: React.FC = () => {
   const [subTab, setSubTab] = useState<'strands' | 'schemes' | 'exams' | 'audit'>('strands');
   const termLabel = schoolProfile?.termCalendar?.termLabel || schoolProfile?.currentTerm || 'Term 2 - 2026';
 
-  const defaultGrade = grades[0]?.name || 'Grade 7A';
-  const defaultSubject = subjects[0]?.name || 'Mathematics';
+  const defaultGrade = (currentUser?.role === 'teacher' && currentUser?.teacherGrade) ? currentUser.teacherGrade : (grades[0]?.name || 'Grade 7A');
+  const defaultSubject = getSubjectsForGrade(defaultGrade)[0]?.name || subjects[0]?.name || 'Mathematics';
 
   // Tab 1: Strand-by-Strand Formative Assessment state
   const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade);
@@ -246,7 +247,12 @@ export const CurriculumAndExamsView: React.FC = () => {
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade / Stream</label>
                 <select
                   value={selectedGrade}
-                  onChange={(e) => setSelectedGrade(e.target.value)}
+                  onChange={(e) => {
+                    const g = e.target.value;
+                    setSelectedGrade(g);
+                    const list = getSubjectsForGrade(g);
+                    if (list.length > 0) setSelectedSubject(list[0].name);
+                  }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
                 >
                   {grades.map((g) => (
@@ -261,7 +267,7 @@ export const CurriculumAndExamsView: React.FC = () => {
                   onChange={(e) => setSelectedSubject(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
                 >
-                  {subjects.map((s) => (
+                  {(getSubjectsForGrade(selectedGrade).length > 0 ? getSubjectsForGrade(selectedGrade).map((d) => ({ id: d.code, name: d.name })) : subjects).map((s) => (
                     <option key={s.id} value={s.name}>{s.name}</option>
                   ))}
                 </select>
@@ -416,14 +422,19 @@ export const CurriculumAndExamsView: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade</label>
-                <select value={sowGrade} onChange={(e) => setSowGrade(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                <select value={sowGrade} onChange={(e) => {
+                  const g = e.target.value;
+                  setSowGrade(g);
+                  const list = getSubjectsForGrade(g);
+                  if (list.length > 0) setSowSubject(list[0].name);
+                }} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
                   {grades.map((g) => <option key={g.id} value={g.name}>{g.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Learning Area</label>
                 <select value={sowSubject} onChange={(e) => setSowSubject(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
-                  {subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+                  {(getSubjectsForGrade(sowGrade).length > 0 ? getSubjectsForGrade(sowGrade).map((d) => ({ id: d.code, name: d.name })) : subjects).map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
                 </select>
               </div>
             </div>
@@ -555,14 +566,19 @@ export const CurriculumAndExamsView: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade / Class</label>
-                <select value={examGrade} onChange={(e) => setExamGrade(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
+                <select value={examGrade} onChange={(e) => {
+                  const g = e.target.value;
+                  setExamGrade(g);
+                  const list = getSubjectsForGrade(g);
+                  if (list.length > 0) setExamSubject(list[0].name);
+                }} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
                   {grades.map((g) => <option key={g.id} value={g.name}>{g.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Learning Area</label>
                 <select value={examSubject} onChange={(e) => setExamSubject(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
-                  {subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+                  {(getSubjectsForGrade(examGrade).length > 0 ? getSubjectsForGrade(examGrade).map((d) => ({ id: d.code, name: d.name })) : subjects).map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
                 </select>
               </div>
             </div>

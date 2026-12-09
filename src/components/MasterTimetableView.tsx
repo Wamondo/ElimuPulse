@@ -1,19 +1,57 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { DayOfWeek } from '../types';
-import { Calendar, AlertTriangle, UserCheck, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { getSubjectsForGrade } from '../services/gradingService';
+import { Calendar, AlertTriangle, UserCheck, Plus, Trash2, CheckCircle2, Clock } from 'lucide-react';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-const LESSONS = [
-  { num: 1, time: '08:20 - 09:00' },
-  { num: 2, time: '09:00 - 09:40' },
-  { num: 3, time: '09:55 - 10:35' },
-  { num: 4, time: '10:35 - 11:15' },
-  { num: 5, time: '11:45 - 12:25' },
-  { num: 6, time: '12:25 - 13:05' },
-  { num: 7, time: '14:00 - 14:40' },
-  { num: 8, time: '14:40 - 15:20' },
+
+export interface LessonPeriodDef {
+  num: number;
+  time: string;
+  blockLabel?: string;
+}
+
+const PRIMARY_LESSONS_STANDARD: LessonPeriodDef[] = [
+  { num: 1, time: '08:20 - 08:55' },
+  { num: 2, time: '08:55 - 09:30' },
+  { num: 3, time: '09:45 - 10:20' },
+  { num: 4, time: '10:20 - 10:55' },
+  { num: 5, time: '11:25 - 12:00' },
+  { num: 6, time: '12:00 - 12:35' },
+  { num: 7, time: '14:00 - 14:35' },
+  { num: 8, time: '14:35 - 15:10' },
 ];
+
+const PRIMARY_PREP_LESSON: LessonPeriodDef = {
+  num: 9,
+  time: '15:15 - 15:50 (Prep)',
+};
+
+// Junior School (Grades 7-9) Official Bell Schedule:
+// L1-L2 (08:20-09:40) -> 10m Break (09:40-09:50) -> L3-L4 (09:50-11:10) -> 20m Tea Break (11:10-11:30)
+// -> L5-L6 (11:30-12:50) -> Lunch (12:50-13:30) + Prep (13:30-14:00) -> L7-L8 (14:00-15:20)
+// -> 15:20-16:00 Clubs/Counseling/School Slot (or Games at 15:20) -> 16:00+ Games
+const JUNIOR_LESSONS_BASE: LessonPeriodDef[] = [
+  { num: 1, time: '08:20 - 09:00', blockLabel: 'Block 1 (80m)' },
+  { num: 2, time: '09:00 - 09:40', blockLabel: 'Block 1 (80m)' },
+  { num: 3, time: '09:50 - 10:30', blockLabel: 'Block 2 (80m)' },
+  { num: 4, time: '10:30 - 11:10', blockLabel: 'Block 2 (80m)' },
+  { num: 5, time: '11:30 - 12:10', blockLabel: 'Block 3 (80m)' },
+  { num: 6, time: '12:10 - 12:50', blockLabel: 'Block 3 (80m)' },
+  { num: 7, time: '14:00 - 14:40', blockLabel: 'Block 4 (80m)' },
+  { num: 8, time: '14:40 - 15:20', blockLabel: 'Block 4 (80m)' },
+];
+
+const JUNIOR_CLUBS_SLOT: LessonPeriodDef = {
+  num: 9,
+  time: '15:20 - 16:00',
+  blockLabel: 'Clubs / Counseling',
+};
+
+function isJuniorGrade(gradeName: string): boolean {
+  return /grade\s*(7|8|9)|jss|junior/i.test(gradeName || '');
+}
 
 export const MasterTimetableView: React.FC = () => {
   const {
@@ -28,10 +66,20 @@ export const MasterTimetableView: React.FC = () => {
     saveSubstituteLog,
   } = useApp();
 
-  const [selectedGrade, setSelectedGrade] = useState<string>(grades[0]?.name || 'Grade 7A');
+  const defaultGrade = useMemo(() => {
+    if (currentUser?.role === 'teacher' && currentUser?.teacherGrade) {
+      return currentUser.teacherGrade;
+    }
+    return grades[0]?.name || 'Grade 7A';
+  }, [currentUser, grades]);
+
+  const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade);
+  const [includePrimaryPrep, setIncludePrimaryPrep] = useState<boolean>(false);
+  const [jssAfter1520Mode, setJssAfter1520Mode] = useState<'clubs_then_games' | 'games_at_1520'>('clubs_then_games');
+  const [isDoubleLesson, setIsDoubleLesson] = useState<boolean>(false);
   const [day, setDay] = useState<DayOfWeek>('Monday');
   const [lessonNumber, setLessonNumber] = useState<number>(1);
-  const [subjectName, setSubjectName] = useState<string>(subjects[0]?.name || 'Mathematics');
+  const [subjectName, setSubjectName] = useState<string>('');
   const [teacherId, setTeacherId] = useState<string>(teachers[0]?.id || '');
   const [room, setRoom] = useState<string>('');
   const [clashWarning, setClashWarning] = useState<string | null>(null);
@@ -41,6 +89,43 @@ export const MasterTimetableView: React.FC = () => {
   const [subSlotId, setSubSlotId] = useState<string>('');
   const [subTeacherId, setSubTeacherId] = useState<string>(teachers[1]?.id || teachers[0]?.id || '');
   const [subReason, setSubReason] = useState<string>('Official TSC / MoE Duty');
+
+  const isJunior = useMemo(() => isJuniorGrade(selectedGrade), [selectedGrade]);
+
+  // Wing-specific lesson periods & bell schedule
+  const activeLessons = useMemo<LessonPeriodDef[]>(() => {
+    if (isJunior) {
+      return jssAfter1520Mode === 'clubs_then_games'
+        ? [...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT]
+        : JUNIOR_LESSONS_BASE;
+    }
+    return includePrimaryPrep ? [...PRIMARY_LESSONS_STANDARD, PRIMARY_PREP_LESSON] : PRIMARY_LESSONS_STANDARD;
+  }, [isJunior, jssAfter1520Mode, includePrimaryPrep]);
+
+  // Wing- & Grade-filtered learning areas (e.g., Grade 1 shows ONLY Lower Primary learning areas)
+  const wingSubjects = useMemo(() => {
+    const gradeDefs = getSubjectsForGrade(selectedGrade);
+    if (gradeDefs && gradeDefs.length > 0) {
+      return gradeDefs.map((d) => ({ id: d.code, name: d.name }));
+    }
+    const filteredStore = subjects.filter((s) =>
+      isJunior ? /grade\s*(7|8|9)|jss|junior/i.test(s.gradeLevel || '') : !/grade\s*(7|8|9)|jss|junior/i.test(s.gradeLevel || '')
+    );
+    return filteredStore.length > 0 ? filteredStore : subjects;
+  }, [selectedGrade, subjects, isJunior]);
+
+  // Keep selected learning area & valid lesson period synced whenever grade or schedule mode changes
+  useEffect(() => {
+    if (wingSubjects.length > 0 && !wingSubjects.some((s) => s.name === subjectName)) {
+      setSubjectName(wingSubjects[0].name);
+    }
+    if (!activeLessons.some((l) => l.num === lessonNumber)) {
+      setLessonNumber(1);
+    }
+    if (!isJunior || lessonNumber > 8) {
+      setIsDoubleLesson(false);
+    }
+  }, [selectedGrade, wingSubjects, activeLessons, isJunior, subjectName, lessonNumber]);
 
   const teacherLoads = useMemo(() => {
     const map: Record<string, { teacherId: string; name: string; count: number }> = {};
@@ -63,9 +148,9 @@ export const MasterTimetableView: React.FC = () => {
   }, [teacherLoads]);
 
   const coveragePct = useMemo(() => {
-    const totalPossible = Math.max(1, grades.length * DAYS.length * LESSONS.length);
+    const totalPossible = Math.max(1, grades.length * DAYS.length * activeLessons.length);
     return Math.min(100, Math.round((timetableSlots.length / totalPossible) * 100));
-  }, [grades.length, timetableSlots.length]);
+  }, [grades.length, timetableSlots.length, activeLessons.length]);
 
   const handleAssignSlot = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,31 +158,42 @@ export const MasterTimetableView: React.FC = () => {
     const teacherObj = teachers.find((t) => t.id === teacherId);
     const tName = teacherObj?.name || 'Assigned Teacher';
 
-    // Clash check: same teacher booked in another class at the exact same Day & Lesson
-    const teacherClash = timetableSlots.find(
-      (s) =>
-        s.day === day &&
-        s.lessonNumber === lessonNumber &&
-        s.teacherId === teacherId &&
-        s.grade.toLowerCase() !== selectedGrade.toLowerCase()
-    );
-    if (teacherClash) {
-      setClashWarning(
-        `Clash Blocked: ${tName} is already teaching ${teacherClash.subjectName} in ${teacherClash.grade} on ${day} Lesson ${lessonNumber}.`
-      );
-      return;
+    const targetLessonNums: number[] = [lessonNumber];
+    if (isJunior && isDoubleLesson && lessonNumber <= 8) {
+      const pairedNum = lessonNumber % 2 === 1 ? lessonNumber + 1 : lessonNumber - 1;
+      if (activeLessons.some((l) => l.num === pairedNum)) {
+        targetLessonNums.push(pairedNum);
+      }
     }
 
-    const lessonMeta = LESSONS.find((l) => l.num === lessonNumber);
-    saveTimetableSlot({
-      grade: selectedGrade,
-      day,
-      lessonNumber,
-      timeRange: lessonMeta?.time || `Lesson ${lessonNumber}`,
-      subjectName,
-      teacherId: teacherObj?.id || teacherId,
-      teacherName: tName,
-      room: room.trim() || selectedGrade,
+    for (const lNum of targetLessonNums) {
+      const teacherClash = timetableSlots.find(
+        (s) =>
+          s.day === day &&
+          s.lessonNumber === lNum &&
+          s.teacherId === teacherId &&
+          s.grade.toLowerCase() !== selectedGrade.toLowerCase()
+      );
+      if (teacherClash) {
+        setClashWarning(
+          `Clash Blocked: ${tName} is already teaching ${teacherClash.subjectName} in ${teacherClash.grade} on ${day} Lesson ${lNum}.`
+        );
+        return;
+      }
+    }
+
+    targetLessonNums.forEach((lNum) => {
+      const lessonMeta = activeLessons.find((l) => l.num === lNum);
+      saveTimetableSlot({
+        grade: selectedGrade,
+        day,
+        lessonNumber: lNum,
+        timeRange: lessonMeta?.time || `Lesson ${lNum}`,
+        subjectName: subjectName || wingSubjects[0]?.name || 'Learning Area',
+        teacherId: teacherObj?.id || teacherId,
+        teacherName: tName,
+        room: room.trim() || selectedGrade,
+      });
     });
   };
 
@@ -130,32 +226,85 @@ export const MasterTimetableView: React.FC = () => {
     <div className="space-y-5">
       {/* KPI Header */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-indigo-600" />
               <span>Conflict-Free Master Timetable &amp; TSC Workload Tracker</span>
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Zero-clash lesson scheduling, weekly TSC teaching load monitoring (23–27 lessons/week benchmark), and relief/substitute teacher assignments.
+              {isJunior
+                ? 'Junior School: 08:20 start · 10m break (09:40–09:50) · 20m tea break (11:10–11:30) · Lunch (12:50–13:30) & Prep (13:30–14:00) · L7–L8 (14:00–15:20).'
+                : `Primary School: 35-minute lessons ending at ${includePrimaryPrep ? '03:50 PM (with Prep)' : '03:10 PM'}.`}
             </p>
           </div>
-          <select
-            value={selectedGrade}
-            onChange={(e) => setSelectedGrade(e.target.value)}
-            className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold bg-slate-50"
-          >
-            {grades.map((g) => (
-              <option key={g.id} value={g.name}>{g.name}</option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {isJunior ? (
+              <select
+                value={jssAfter1520Mode}
+                onChange={(e) => setJssAfter1520Mode(e.target.value as any)}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
+              >
+                <option value="clubs_then_games">15:20–16:00 Clubs/Counseling, Games 16:00</option>
+                <option value="games_at_1520">Release for Games at 15:20</option>
+              </select>
+            ) : (
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includePrimaryPrep}
+                  onChange={(e) => setIncludePrimaryPrep(e.target.checked)}
+                  className="rounded text-indigo-600"
+                />
+                <span>Include Prep (3:15–3:50 PM)</span>
+              </label>
+            )}
+            <select
+              value={selectedGrade}
+              onChange={(e) => setSelectedGrade(e.target.value)}
+              className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold bg-indigo-50 text-indigo-900"
+            >
+              {grades.map((g) => (
+                <option key={g.id} value={g.name}>{g.name}</option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        {/* Official Bell & Breaks Strip for Junior School */}
+        {isJunior && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] bg-indigo-50/70 border border-indigo-200 rounded-xl px-3.5 py-2 text-indigo-950">
+            <span className="font-extrabold">JSS Bell &amp; Breaks:</span>
+            <span className="px-2 py-0.5 rounded bg-white border border-indigo-200">L1–L2: 08:20–09:40</span>
+            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">Break: 09:40–09:50 (10m)</span>
+            <span className="px-2 py-0.5 rounded bg-white border border-indigo-200">L3–L4: 09:50–11:10</span>
+            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">Tea: 11:10–11:30 (20m)</span>
+            <span className="px-2 py-0.5 rounded bg-white border border-indigo-200">L5–L6: 11:30–12:50</span>
+            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold">Lunch: 12:50–13:30</span>
+            <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-semibold">Prep: 13:30–14:00</span>
+            <span className="px-2 py-0.5 rounded bg-white border border-indigo-200">L7–L8: 14:00–15:20</span>
+            <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-900 font-semibold">
+              {jssAfter1520Mode === 'clubs_then_games' ? '15:20–16:00 Clubs/Counseling · 16:00 Games' : '15:20 Games'}
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-            <div className="text-[11px] font-medium text-slate-500">Timetable Coverage</div>
-            <div className="text-xl font-black text-indigo-700 mt-0.5">{coveragePct}%</div>
-            <div className="text-[11px] text-slate-500">{timetableSlots.length} total periods scheduled</div>
+            <div className="text-[11px] font-medium text-slate-500">Active Wing Bell Schedule</div>
+            <div className="text-sm font-black text-indigo-700 mt-1 flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5" />
+              <span>
+                {isJunior
+                  ? jssAfter1520Mode === 'clubs_then_games'
+                    ? '08:20 – 16:00 + Games'
+                    : '08:20 – 15:20 + Games'
+                  : includePrimaryPrep
+                  ? '08:20 – 15:50 (35m + Prep)'
+                  : '08:20 – 15:10 (35m)'}
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">{timetableSlots.length} periods scheduled school-wide</div>
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
             <div className="text-[11px] font-medium text-emerald-700">Avg Teacher Weekly Load</div>
@@ -172,7 +321,7 @@ export const MasterTimetableView: React.FC = () => {
           <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
             <div className="text-[11px] font-medium text-sky-800">Substitute / Relief Logs</div>
             <div className="text-xl font-black text-sky-900 mt-0.5">{substituteLogs.length}</div>
-            <div className="text-[11px] text-sky-800">Active cover assignments</div>
+            <div className="text-[11px] text-sky-800">Coverage: {coveragePct}%</div>
           </div>
         </div>
       </div>
@@ -180,7 +329,14 @@ export const MasterTimetableView: React.FC = () => {
       {/* Slot Builder + Substitute Relief Assignment */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <form onSubmit={handleAssignSlot} className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-slate-900">Assign Timetable Lesson ({selectedGrade})</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-slate-900">
+              Assign Timetable Lesson ({selectedGrade})
+            </h2>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+              {isJunior ? 'Junior School Wing (80-min Blocks)' : 'Primary Wing (35-min Lessons)'}
+            </span>
+          </div>
           {clashWarning && (
             <div className="flex items-start gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -197,15 +353,21 @@ export const MasterTimetableView: React.FC = () => {
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Lesson Period</label>
               <select value={lessonNumber} onChange={(e) => setLessonNumber(Number(e.target.value))} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                {LESSONS.map((l) => <option key={l.num} value={l.num}>Lesson {l.num} ({l.time})</option>)}
+                {activeLessons.map((l) => (
+                  <option key={l.num} value={l.num}>
+                    Lesson {l.num} ({l.time}){l.blockLabel ? ` · ${l.blockLabel}` : ''}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Learning Area</label>
-              <select value={subjectName} onChange={(e) => setSubjectName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                {subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                {selectedGrade} Learning Area ({wingSubjects.length})
+              </label>
+              <select value={subjectName} onChange={(e) => setSubjectName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">
+                {wingSubjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
               </select>
             </div>
             <div>
@@ -215,9 +377,20 @@ export const MasterTimetableView: React.FC = () => {
               </select>
             </div>
           </div>
+          {isJunior && lessonNumber <= 8 && (
+            <label className="flex items-center gap-2 text-xs font-semibold text-indigo-800 bg-indigo-50/70 border border-indigo-200 rounded-xl px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isDoubleLesson}
+                onChange={(e) => setIsDoubleLesson(e.target.checked)}
+                className="rounded text-indigo-600"
+              />
+              <span>Book Full 80-Minute Double Block (Automatically assigns both consecutive 40-min lessons in this block)</span>
+            </label>
+          )}
           <button type="submit" className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
             <Plus className="w-3.5 h-3.5" />
-            <span>Save Lesson Slot (Clash-Checked)</span>
+            <span>{isJunior && isDoubleLesson ? 'Save 80-Min Double Block (Clash-Checked)' : 'Save Lesson Slot (Clash-Checked)'}</span>
           </button>
         </form>
 
@@ -263,16 +436,26 @@ export const MasterTimetableView: React.FC = () => {
 
       {/* Weekly Timetable Matrix */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-        <h2 className="text-sm font-extrabold text-slate-900">Weekly Class Timetable Matrix — {selectedGrade}</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 className="text-sm font-extrabold text-slate-900">Weekly Class Timetable Matrix — {selectedGrade}</h2>
+          <span className="text-[11px] text-slate-500">
+            {isJunior
+              ? 'Breaks: 09:40–09:50 (10m) · Tea 11:10–11:30 (20m) · Lunch 12:50–13:30 · Prep 13:30–14:00'
+              : `35-min Primary lessons (Ends ${includePrimaryPrep ? '03:50 PM' : '03:10 PM'})`}
+          </span>
+        </div>
         <div className="overflow-x-auto border border-slate-200 rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-900 text-white">
                 <th className="py-2 px-3">Day</th>
-                {LESSONS.map((l) => (
+                {activeLessons.map((l) => (
                   <th key={l.num} className="py-2 px-2.5 text-center">
-                    <div>L{l.num}</div>
+                    <div>{l.num === 9 && isJunior ? '15:20 Slot' : `L${l.num}`}</div>
                     <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
+                    {l.blockLabel && (
+                      <div className="text-[9px] font-bold text-indigo-300">{l.blockLabel}</div>
+                    )}
                   </th>
                 ))}
               </tr>
@@ -281,7 +464,7 @@ export const MasterTimetableView: React.FC = () => {
               {DAYS.map((d) => (
                 <tr key={d}>
                   <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50">{d}</td>
-                  {LESSONS.map((l) => {
+                  {activeLessons.map((l) => {
                     const slot = gradeSlots.find((s) => s.day === d && s.lessonNumber === l.num);
                     return (
                       <td key={l.num} className="py-2 px-2 border-l border-slate-100 align-top min-w-[115px]">
