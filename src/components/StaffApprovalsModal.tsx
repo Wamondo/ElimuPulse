@@ -53,7 +53,7 @@ const resolveEntryDesignation = (data: any): StaffDesignation => {
 };
 
 export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen, onClose }) => {
-  const { currentUser, isOwner, schoolProfile, schools, teachers, addTeacher } = useApp();
+  const { currentUser, isOwner, schoolProfile, schools = [], teachers = [], addTeacher } = useApp();
   const [staffList, setStaffList] = useState<StaffUserEntry[]>([]);
   const [selectedDesignations, setSelectedDesignations] = useState<Record<string, StaffDesignation>>({});
   const [selectedWings, setSelectedWings] = useState<Record<string, SchoolWing>>({});
@@ -132,7 +132,7 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
 
   const resolveSchoolLabel = (entry: StaffUserEntry) => {
     if (entry.schoolName) return entry.schoolName;
-    const matched = schools.find((sch) => sch.id === entry.schoolId);
+    const matched = (schools || []).find((sch) => sch.id === entry.schoolId);
     if (matched) return matched.name;
     if (!entry.schoolId || entry.schoolId === 'default') return schoolProfile?.name || 'Mwivona Comprehensive School';
     return entry.schoolId;
@@ -140,7 +140,7 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
 
   const syncTeacherToRegistry = (staff: StaffUserEntry, designation: StaffDesignation, wing: SchoolWing) => {
     const emailNorm = (staff.email || '').trim().toLowerCase();
-    const alreadyExists = teachers.some(
+    const alreadyExists = (teachers || []).some(
       (t) =>
         (emailNorm && t.email?.trim().toLowerCase() === emailNorm) ||
         t.nationalOrStaffId === `STAFF-${staff.uid.slice(0, 6).toUpperCase()}`
