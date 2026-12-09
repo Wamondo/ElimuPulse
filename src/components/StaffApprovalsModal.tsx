@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, ShieldCheck, CheckCircle2, XCircle, Clock, UserCheck, Building2, Save } from 'lucide-react';
-import { onValue, ref, update, remove } from 'firebase/database';
+import { onValue, ref, update, set, remove } from 'firebase/database';
 import { rtdb } from '../services/firebase';
 import { useApp } from '../context/AppContext';
 import { StaffDesignation, SchoolWing } from '../types';
@@ -25,6 +25,8 @@ interface StaffUserEntry {
   schoolId?: string;
   schoolName?: string;
   createdAt?: number;
+  isRosterOnly?: boolean;
+  teacherRecordId?: string;
 }
 
 const DESIGNATION_OPTIONS: { value: StaffDesignation; label: string; group: string }[] = [
@@ -138,11 +140,57 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
   const activeSchoolId = schoolProfile?.id || 'default';
 
   const visibleStaffList = useMemo(() => {
-    if (isOwner || currentUser?.isOwner) return staffList;
-    return staffList.filter(
-      (s) => s.schoolId === activeSchoolId || !s.schoolId || s.schoolId === 'default'
+    const baseUsers = (isOwner || currentUser?.isOwner)
+      ? staffList
+      : staffList.filter((s) => s.schoolId === activeSchoolId || !s.schoolId || s.schoolId === 'default');
+
+    const knownEmails = new Set(
+      baseUsers.map((u) => (u.email || '').trim().toLowerCase()).filter(Boolean)
     );
-  }, [staffList, isOwner, currentUser?.isOwner, activeSchoolId]);
+    const knownNames = new Set(
+      baseUsers.map((u) => (u.name || '').trim().toLowerCase()).filter(Boolean)
+    );
+
+    const scopedRosterTeachers = (teachers || []).filter((t) => {
+      if (!(isOwner || currentUser?.isOwner)) {
+        if (t.schoolId && t.schoolId !== activeSchoolId && t.schoolId !== 'default') return false;
+      }
+      const em = (t.email || '').trim().toLowerCase();
+      const nm = (t.name || '').trim().toLowerCase();
+      if (em && knownEmails.has(em)) return false;
+      if (!em && nm && knownNames.has(nm)) return false;
+      return true;
+    });
+
+    const rosterEntries: StaffUserEntry[] = scopedRosterTeachers.map((t) => {
+      const mappedDesig: StaffDesignation =
+        DESIGNATION_OPTIONS.some((o) => o.value === (t.teacherType as any))
+          ? (t.teacherType as StaffDesignation)
+          : t.assignedGrade
+            ? 'class_teacher'
+            : 'subject_teacher';
+      const mappedWing: SchoolWing =
+        t.wing === 'Primary' ? 'primary' : t.wing === 'Junior' ? 'junior' : 'all';
+      return {
+        uid: `roster-${t.id}`,
+        teacherRecordId: t.id,
+        isRosterOnly: true,
+        name: t.name,
+        email: t.email || '',
+        subject: (t.registeredSubjects || []).join(', ') || 'Teaching Staff',
+        role: 'teacher',
+        designation: mappedDesig,
+        adminDesignation: mappedDesig,
+        teacherType: mappedDesig,
+        wing: mappedWing,
+        assignedGrade: t.assignedGrade || '',
+        approved: true,
+        schoolId: t.schoolId || activeSchoolId,
+      };
+    });
+
+    return [...baseUsers, ...rosterEntries];
+  }, [staffList, teachers, isOwner, currentUser?.isOwner, activeSchoolId]);
 
   const resolveSchoolLabel = (entry: StaffUserEntry) => {
     if (entry.schoolName) return entry.schoolName;
@@ -232,17 +280,36 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
 
     setBusyUid(staff.uid);
     setActionError(null);
+    const targetSchoolId = staff.schoolId && staff.schoolId !== 'default' ? staff.schoolId : activeSchoolId;
+    const emailKey = (staff.email || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
     try {
-      await update(ref(rtdb, `users/${staff.uid}`), {
-        approved: true,
-        role: baseRole,
-        designation: chosenDesignation,
-        adminDesignation: chosenDesignation,
-        teacherType: chosenDesignation,
-        assignedGrade: chosenGrade,
-        wing: chosenWing,
-        schoolId: staff.schoolId && staff.schoolId !== 'default' ? staff.schoolId : activeSchoolId,
-      });
+      if (!staff.isRosterOnly) {
+        await update(ref(rtdb, `users/${staff.uid}`), {
+          approved: true,
+          role: baseRole,
+          designation: chosenDesignation,
+          adminDesignation: chosenDesignation,
+          teacherType: chosenDesignation,
+          assignedGrade: chosenGrade,
+          wing: chosenWing,
+          schoolId: targetSchoolId,
+        });
+      }
+      if (emailKey) {
+        await set(ref(rtdb, `pendingStaffRoles/${emailKey}`), {
+          approved: true,
+          name: staff.name || '',
+          email: (staff.email || '').trim().toLowerCase(),
+          role: baseRole,
+          designation: chosenDesignation,
+          adminDesignation: chosenDesignation,
+          teacherType: chosenDesignation,
+          assignedGrade: chosenGrade,
+          wing: chosenWing,
+          schoolId: targetSchoolId,
+          updatedAt: Date.now(),
+        });
+      }
 
       if (['hoi', 'deputy_hoi', 'senior_teacher', 'exam_council', 'class_teacher', 'subject_teacher', 'guidance_counseling'].includes(chosenDesignation)) {
         syncTeacherToRegistry(staff, chosenDesignation, chosenWing, chosenGrade);
