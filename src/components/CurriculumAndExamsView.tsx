@@ -28,6 +28,27 @@ export const CurriculumAndExamsView: React.FC = () => {
   } = useApp();
 
   const [subTab, setSubTab] = useState<'strands' | 'schemes' | 'exams' | 'audit'>('strands');
+  const activeDesig = currentUser?.isOwner
+    ? (currentUser?.ownerDesignation || 'hoi')
+    : (currentUser?.adminDesignation || currentUser?.teacherType || currentUser?.role || '');
+  const canEndorseSchemes = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === 'admin' ||
+    ['hoi', 'deputy_hoi', 'senior_teacher'].includes(String(activeDesig))
+  );
+  const canApproveSchemes = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === 'admin' ||
+    String(activeDesig) === 'hoi'
+  );
+  const isExamOfficer = Boolean(
+    ['exam_officer', 'exams_officer'].includes(String(activeDesig))
+  );
+  const canApproveExamTimetable = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === 'admin' ||
+    ['hoi', 'deputy_hoi'].includes(String(activeDesig))
+  );
   const termLabel = schoolProfile?.termCalendar?.termLabel || schoolProfile?.currentTerm || 'Term 2 - 2026';
 
   const defaultGrade = (currentUser?.role === 'teacher' && currentUser?.teacherGrade) ? currentUser.teacherGrade : (grades[0]?.name || 'Grade 7A');
@@ -126,27 +147,7 @@ export const CurriculumAndExamsView: React.FC = () => {
     });
   };
 
-  const activeDesig = currentUser?.isOwner
-    ? (currentUser?.ownerDesignation || 'hoi')
-    : (currentUser?.adminDesignation || currentUser?.teacherType || currentUser?.role || '');
-  const canEndorseSchemes = Boolean(
-    currentUser?.isOwner ||
-    currentUser?.role === 'admin' ||
-    ['hoi', 'deputy_hoi', 'senior_teacher'].includes(String(activeDesig))
-  );
-  const canApproveSchemes = Boolean(
-    currentUser?.isOwner ||
-    currentUser?.role === 'admin' ||
-    String(activeDesig) === 'hoi'
-  );
-  const isExamOfficer = Boolean(
-    ['exam_officer', 'exams_officer'].includes(String(activeDesig))
-  );
-  const canApproveExamTimetable = Boolean(
-    currentUser?.isOwner ||
-    currentUser?.role === 'admin' ||
-    ['hoi', 'deputy_hoi'].includes(String(activeDesig))
-  );
+
 
   const handleSaveScheme = (e: React.FormEvent) => {
     e.preventDefault();
@@ -231,7 +232,9 @@ export const CurriculumAndExamsView: React.FC = () => {
             { id: 'strands', label: '1. Strand Formative Tracker', icon: BookOpen },
             { id: 'schemes', label: '2. KICD Schemes & Record of Work', icon: FileCheck2 },
             { id: 'exams', label: '3. Exam Timetable & Invigilators', icon: CalendarClock },
-            { id: 'audit', label: `4. Mark-Edit Audit Trail (${markEditLogs.length})`, icon: History },
+            ...(isExamOfficer
+              ? [{ id: 'audit', label: `4. Mark-Edit Audit Trail (${markEditLogs.length})`, icon: History }]
+              : []),
           ].map((tab) => {
             const Icon = tab.icon;
             const active = subTab === tab.id;
@@ -913,8 +916,8 @@ export const CurriculumAndExamsView: React.FC = () => {
         );
       })()}
 
-      {/* TAB 4: MARK-EDIT AUDIT TRAIL */}
-      {subTab === 'audit' && (
+      {/* TAB 4: MARK-EDIT AUDIT TRAIL (EXAM DEPARTMENT ONLY) */}
+      {subTab === 'audit' && isExamOfficer && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
           <div>
             <h2 className="text-sm font-extrabold text-slate-900">Immutable Mark-Edit Audit Trail</h2>
