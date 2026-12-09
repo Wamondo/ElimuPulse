@@ -471,6 +471,10 @@ export interface ExamScheduleEntry {
   invigilatorName: string;
   status: 'scheduled' | 'in_progress' | 'completed';
   schoolId?: string;
+  approvalStatus?: 'pending_approval' | 'approved';
+  createdBy?: string;
+  approvedBy?: string;
+  approvedAt?: string;
 }
 
 export interface MarkEditAuditRecord {

@@ -260,6 +260,7 @@ interface AppContextType {
   examSchedules: ExamScheduleEntry[];
   saveExamSchedule: (entry: Omit<ExamScheduleEntry, 'id' | 'schoolId'> & { id?: string }) => void;
   deleteExamSchedule: (id: string) => void;
+  approveExamSchedule: (id?: string) => void;
   markEditLogs: MarkEditAuditRecord[];
   logMarkEdit: (entry: Omit<MarkEditAuditRecord, 'id' | 'editedAt' | 'schoolId'>) => void;
   timetableSlots: TimetableSlot[];
@@ -3859,9 +3860,37 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   };
 
+  useEffect(() => {
+    if (!currentSchoolId) return;
+    const examRef = ref(rtdb, `schools/${currentSchoolId}/examSchedules`);
+    const unsub = onValue(examRef, (snap) => {
+      const val = snap.val();
+      if (!val || typeof val !== 'object') return;
+      const remoteList = Object.values(val) as ExamScheduleEntry[];
+      setExamSchedules((prev) => {
+        const map = new Map<string, ExamScheduleEntry>();
+        prev.forEach((item) => map.set(item.id, item));
+        remoteList.forEach((item) => {
+          if (item && item.id) map.set(item.id, item);
+        });
+        return Array.from(map.values()).sort((a, b) =>
+          String(a.examDate || '').localeCompare(String(b.examDate || '')) ||
+          String(a.startTime || '').localeCompare(String(b.startTime || ''))
+        );
+      });
+    }, () => {});
+    return () => unsub();
+  }, [currentSchoolId]);
+
   const saveExamSchedule = (entry: Omit<ExamScheduleEntry, 'id' | 'schoolId'> & { id?: string }) => {
     const id = entry.id || `exm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const record: ExamScheduleEntry = { ...entry, id, schoolId: currentSchoolId };
+    const record: ExamScheduleEntry = {
+      ...entry,
+      id,
+      schoolId: currentSchoolId,
+      approvalStatus: entry.approvalStatus || 'pending_approval',
+      createdBy: entry.createdBy || currentUser?.name || 'Exam Department Officer',
+    };
     setExamSchedules((prev) => {
       const idx = prev.findIndex((x) => x.id === id);
       if (idx >= 0) {
@@ -3871,11 +3900,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
       return [record, ...prev];
     });
+    set(ref(rtdb, `schools/${currentSchoolId}/examSchedules/${record.id}`), record).catch(() => {});
     saveDocumentToFirestore('examSchedules', record.id, record).catch(() => {});
+  };
+
+  const approveExamSchedule = (id?: string) => {
+    const approverName = currentUser?.name || 'HOI / Deputy HOI';
+    const nowIso = new Date().toISOString();
+    setExamSchedules((prev) =>
+      prev.map((item) => {
+        if (id && item.id !== id) return item;
+        if (!id && item.approvalStatus === 'approved') return item;
+        const updated: ExamScheduleEntry = {
+          ...item,
+          approvalStatus: 'approved',
+          approvedBy: approverName,
+          approvedAt: nowIso,
+        };
+        set(ref(rtdb, `schools/${currentSchoolId}/examSchedules/${item.id}`), updated).catch(() => {});
+        saveDocumentToFirestore('examSchedules', item.id, updated).catch(() => {});
+        return updated;
+      })
+    );
   };
 
   const deleteExamSchedule = (id: string) => {
     setExamSchedules((prev) => prev.filter((x) => x.id !== id));
+    remove(ref(rtdb, `schools/${currentSchoolId}/examSchedules/${id}`)).catch(() => {});
     deleteDocumentFromFirestore('examSchedules', id).catch(() => {});
   };
 
@@ -4050,6 +4101,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         examSchedules: activeExamSchedules,
         saveExamSchedule,
         deleteExamSchedule,
+        approveExamSchedule,
         markEditLogs: activeMarkEditLogs,
         logMarkEdit,
         timetableSlots: activeTimetableSlots,
