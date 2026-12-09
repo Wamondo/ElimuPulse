@@ -446,6 +446,8 @@ export interface SchemeOfWorkEntry {
   recordOfWorkNotes: string;
   lastUpdated: string;
   schoolId?: string;
+  academicYear?: string;
+  wing?: 'Primary School' | 'Junior School';
   documentType?: 'Scheme of Work' | 'Lesson Plan';
   lessonTopic?: string;
   fileName?: string;

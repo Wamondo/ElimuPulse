@@ -62,6 +62,13 @@ export const CurriculumAndExamsView: React.FC = () => {
   const [strandRemarks, setStrandRemarks] = useState<string>('');
 
   // Tab 2: Schemes of Work & Record of Work state
+  const inferWingFromGrade = (g: string): 'Primary School' | 'Junior School' =>
+    /grade\s*(7|8|9)|junior|jss/i.test(g) ? 'Junior School' : 'Primary School';
+  const [sowYear, setSowYear] = useState<string>(String(new Date().getFullYear() || 2026));
+  const [sowTerm, setSowTerm] = useState<string>(
+    (termLabel.match(/Term\s*[123]/i)?.[0] || 'Term 2').replace(/\s+/, ' ')
+  );
+  const [sowWing, setSowWing] = useState<'Primary School' | 'Junior School'>(inferWingFromGrade(defaultGrade));
   const [sowGrade, setSowGrade] = useState<string>(defaultGrade);
   const [sowSubject, setSowSubject] = useState<string>(defaultSubject);
   const [sowDocType, setSowDocType] = useState<'Scheme of Work' | 'Lesson Plan'>('Scheme of Work');
@@ -151,12 +158,15 @@ export const CurriculumAndExamsView: React.FC = () => {
 
   const handleSaveScheme = (e: React.FormEvent) => {
     e.preventDefault();
+    const formattedTerm = `${sowTerm} - ${sowYear}`;
     saveSchemeOfWork({
+      academicYear: sowYear.trim() || '2026',
+      wing: sowWing,
       documentType: sowDocType,
       lessonTopic: sowLessonTopic.trim(),
       fileName: importedScheme?.fileName,
       grade: sowGrade,
-      term: termLabel,
+      term: formattedTerm,
       subjectName: sowSubject,
       teacherId: currentUser?.id,
       teacherName: currentUser?.name || 'Subject Teacher',
@@ -476,16 +486,65 @@ export const CurriculumAndExamsView: React.FC = () => {
               </div>
             </div>
 
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Academic Year</label>
+                <input
+                  type="text"
+                  value={sowYear}
+                  onChange={(e) => setSowYear(e.target.value)}
+                  placeholder="2026"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Term</label>
+                <select
+                  value={sowTerm}
+                  onChange={(e) => setSowTerm(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs font-semibold"
+                >
+                  <option value="Term 1">Term 1</option>
+                  <option value="Term 2">Term 2</option>
+                  <option value="Term 3">Term 3</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">School Wing</label>
+                <select
+                  value={sowWing}
+                  onChange={(e) => {
+                    const nextWing = e.target.value as 'Primary School' | 'Junior School';
+                    setSowWing(nextWing);
+                    const matchingGrades = grades.filter((g) => inferWingFromGrade(g.name) === nextWing);
+                    if (matchingGrades.length > 0) {
+                      setSowGrade(matchingGrades[0].name);
+                      const list = getSubjectsForGrade(matchingGrades[0].name);
+                      if (list.length > 0) setSowSubject(list[0].name);
+                    }
+                  }}
+                  className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs font-semibold"
+                >
+                  <option value="Primary School">Primary School</option>
+                  <option value="Junior School">Junior School</option>
+                </select>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade</label>
                 <select value={sowGrade} onChange={(e) => {
                   const g = e.target.value;
                   setSowGrade(g);
+                  setSowWing(inferWingFromGrade(g));
                   const list = getSubjectsForGrade(g);
                   if (list.length > 0) setSowSubject(list[0].name);
                 }} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
-                  {grades.map((g) => <option key={g.id} value={g.name}>{g.name}</option>)}
+                  {(grades.filter((g) => inferWingFromGrade(g.name) === sowWing).length > 0
+                    ? grades.filter((g) => inferWingFromGrade(g.name) === sowWing)
+                    : grades
+                  ).map((g) => <option key={g.id} value={g.name}>{g.name}</option>)}
                 </select>
               </div>
               <div>
@@ -494,6 +553,11 @@ export const CurriculumAndExamsView: React.FC = () => {
                   {(getSubjectsForGrade(sowGrade).length > 0 ? getSubjectsForGrade(sowGrade).map((d) => ({ id: d.code, name: d.name })) : subjects).map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
                 </select>
               </div>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 flex items-center justify-between text-[11px]">
+              <span className="text-slate-500 font-semibold">Submitting Teacher:</span>
+              <span className="font-extrabold text-slate-900">{currentUser?.name || 'Subject Teacher'}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -629,13 +693,21 @@ export const CurriculumAndExamsView: React.FC = () => {
                               <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-900 text-white">
                                 {docType}
                               </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                {s.wing || inferWingFromGrade(s.grade)}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200/80 text-slate-800">
+                                {s.term}{s.academicYear && !String(s.term || '').includes(s.academicYear) ? ` · ${s.academicYear}` : ''}
+                              </span>
+                            </div>
+                            <div className="mt-1">
                               <span className="font-extrabold text-slate-900 text-xs">{s.grade} · {s.subjectName}</span>
                               {s.lessonTopic && (
-                                <span className="text-[11px] font-semibold text-indigo-700">({s.lessonTopic})</span>
+                                <span className="text-[11px] font-semibold text-indigo-700 ml-1.5">({s.lessonTopic})</span>
                               )}
                             </div>
-                            <span className="text-[11px] text-slate-500 block mt-0.5">
-                              Submitted by <strong>{s.teacherName}</strong>{s.fileName ? ` · File: ${s.fileName}` : ''}
+                            <span className="text-[11px] text-slate-600 block mt-0.5">
+                              Teacher: <strong className="text-slate-900">{s.teacherName}</strong>{s.fileName ? ` · File: ${s.fileName}` : ''}
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5 flex-wrap">
