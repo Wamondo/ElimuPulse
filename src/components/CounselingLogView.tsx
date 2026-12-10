@@ -48,7 +48,8 @@ export const CounselingLogView: React.FC = () => {
   const isAuthorized =
     Boolean(currentUser?.isOwner) ||
     activeDesignation === 'hoi' ||
-    activeDesignation === 'guidance_counseling';
+    activeDesignation === 'guidance_counseling' ||
+    currentUser?.teacherType === 'guidance_counseling';
 
   const assignedWing =
     currentUser?.wing === 'Primary'
