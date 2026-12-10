@@ -70,8 +70,7 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
     deleteLearner,
     requestLearnerDeletion,
     approveLearnerDeletion,
-    rejectLearnerDeletion,
-  } = useApp();
+    rejectLearnerDeletion, teachers = [] } = useApp();
 
   const isHoiOrAdminOrOwner = React.useMemo(() => {
     if (isOwner) return true;
