@@ -311,6 +311,7 @@ const MainLayout: React.FC = () => {
                       { id: 'school', label: 'Faculty & Academic Setup', desc: 'Manage teacher allocations, grade streams & CBC learning areas', icon: Building2, color: 'violet' },
                       { id: 'learners', label: 'Learners & Parents', desc: 'Student admissions, discipline records, streams & parent contacts', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance & Discipline', desc: 'School-wide daily roll call monitoring & term attendance registers', icon: CalendarCheck, color: 'teal' },
+                      { id: 'counseling', label: 'Welfare & Discipline Referrals', desc: 'Resolve G&C routed cases or escalate high-risk welfare matters to HOI', icon: HeartHandshake, color: 'emerald' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Review class broadsheets, subject scores & learner progress', icon: FileSpreadsheet, color: 'rose' },
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Audit KICD schemes of work, strand mastery & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Master Timetable & Relief', desc: 'Clash-free master timetable, TSC workload & substitute cover', icon: CalendarCheck, color: 'emerald' },
@@ -345,6 +346,7 @@ const MainLayout: React.FC = () => {
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand tracking, KICD schemes of work, exam invigilation & mark-edit audit', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Master Timetable & Load', desc: 'Conflict-free weekly timetable, TSC teacher lesson load & substitute assignments', icon: CalendarCheck, color: 'emerald' },
                       { id: 'attendance', label: 'Attendance', desc: 'Daily roll call, term attendance registers & interruption snapshots', icon: CalendarCheck, color: 'teal' },
+                      { id: 'counseling', label: 'Guidance & Safeguarding Vault', desc: 'Review confidential G&C logs, Deputy referrals & HOI safeguarding escalations', icon: HeartHandshake, color: 'emerald' },
                       { id: 'reports', label: 'Monthly Reports', desc: 'Financial summaries, attendance analytics & Ministry/KEMIS compliance reports', icon: BarChart3, color: 'slate' },
                     ];
 

@@ -27,7 +27,10 @@ export interface CounselingCaseRecord {
   wing: 'Primary' | 'Junior';
   sessionDate: string;
   category: 'Psychosocial Welfare' | 'Career & Senior School Pathway' | 'Attendance & Home Follow-up' | 'Academic & Peer Support' | 'Child Protection / Safeguarding';
-  sensitivityLevel: 'Standard Confidential' | 'High Sensitivity (HOI Escalated)';
+  sensitivityLevel: 'Standard Confidential' | 'Routed to Deputy HOI' | 'High Sensitivity (HOI Escalated)';
+  deputyActionNote?: string;
+  resolvedBy?: string;
+  escalatedByDeputy?: boolean;
   cbePathwayRecommendation?: 'STEM' | 'Social Sciences' | 'Arts & Sports Science' | 'Undecided / Lower Grade';
   presentingIssue: string;
   interventionPlan: string;
@@ -45,9 +48,14 @@ export const CounselingLogView: React.FC = () => {
     ? (currentUser.ownerDesignation || 'owner')
     : (currentUser?.adminDesignation || '');
 
+  const isDeputyHoi =
+    activeDesignation === 'deputy_hoi' ||
+    currentUser?.teacherType === 'deputy_hoi';
+
   const isAuthorized =
     Boolean(currentUser?.isOwner) ||
     activeDesignation === 'hoi' ||
+    isDeputyHoi ||
     activeDesignation === 'guidance_counseling' ||
     currentUser?.teacherType === 'guidance_counseling';
 
@@ -133,6 +141,11 @@ export const CounselingLogView: React.FC = () => {
 
   const visibleCases = useMemo(() => {
     return cases.filter((c) => {
+      if (isDeputyHoi && !currentUser?.isOwner && activeDesignation !== 'hoi') {
+        const allowedForDeputy =
+          c.sensitivityLevel === 'Routed to Deputy HOI' || Boolean(c.escalatedByDeputy);
+        if (!allowedForDeputy) return false;
+      }
       if (assignedWing !== 'All' && c.wing !== assignedWing) return false;
       if (categoryFilter !== 'ALL' && c.category !== categoryFilter) return false;
       if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
@@ -147,7 +160,7 @@ export const CounselingLogView: React.FC = () => {
       }
       return true;
     });
-  }, [cases, assignedWing, categoryFilter, statusFilter, searchQuery]);
+  }, [cases, assignedWing, categoryFilter, statusFilter, searchQuery, isDeputyHoi, currentUser?.isOwner, activeDesignation]);
 
   const handleOpenNew = () => {
     setEditingCaseId(null);
@@ -264,6 +277,35 @@ export const CounselingLogView: React.FC = () => {
     );
   };
 
+  const handleMarkSolved = async (rec: CounselingCaseRecord) => {
+    const resolver = `${currentUser?.name || 'Officer'} (${isDeputyHoi ? 'Deputy HOI' : activeDesignation === 'hoi' || currentUser?.isOwner ? 'HOI' : 'G&C Officer'})`;
+    await update(ref(rtdb, `schools/${schoolId}/counselingCases/${rec.id}`), {
+      status: 'Resolved / Closed',
+      resolvedBy: resolver,
+      updatedAt: new Date().toISOString(),
+    });
+    addAuditLog(
+      'Marked Counseling / Welfare Case Solved',
+      `${resolver} marked case for ${rec.learnerName} (${rec.learnerGrade}) as Resolved / Closed`,
+      true
+    );
+  };
+
+  const handleEscalateToHoi = async (rec: CounselingCaseRecord) => {
+    const escalator = `${currentUser?.name || 'Officer'} (${isDeputyHoi ? 'Deputy HOI' : 'G&C Officer'})`;
+    await update(ref(rtdb, `schools/${schoolId}/counselingCases/${rec.id}`), {
+      sensitivityLevel: 'High Sensitivity (HOI Escalated)',
+      escalatedByDeputy: isDeputyHoi ? true : Boolean(rec.escalatedByDeputy),
+      deputyActionNote: isDeputyHoi ? `Escalated to HOI by ${escalator}` : rec.deputyActionNote || '',
+      updatedAt: new Date().toISOString(),
+    });
+    addAuditLog(
+      'Escalated Welfare / Safeguarding Case to HOI',
+      `${escalator} escalated case for ${rec.learnerName} (${rec.learnerGrade}) to HOI`,
+      true
+    );
+  };
+
   const openCount = visibleCases.filter((c) => c.status !== 'Resolved / Closed').length;
   const escalatedCount = visibleCases.filter((c) => c.sensitivityLevel === 'High Sensitivity (HOI Escalated)').length;
   const pathwayCount = visibleCases.filter((c) => c.category === 'Career & Senior School Pathway').length;
@@ -279,7 +321,7 @@ export const CounselingLogView: React.FC = () => {
                 <Lock className="w-3 h-3" /> Confidential Safeguarding Vault
               </span>
               <span>·</span>
-              <span>HOI &amp; Guidance/Career Officer Exclusive</span>
+              <span>{isDeputyHoi ? 'Deputy HOI Action Desk (Routed &amp; Escalated Cases Only)' : 'HOI &amp; Guidance/Career Officer Vault'}</span>
               {assignedWing !== 'All' && (
                 <>
                   <span>·</span>
@@ -555,8 +597,9 @@ export const CounselingLogView: React.FC = () => {
                     }
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
                   >
-                    <option value="Standard Confidential">Standard Confidential</option>
-                    <option value="High Sensitivity (HOI Escalated)">High Sensitivity (HOI Escalated)</option>
+                    <option value="Standard Confidential">Standard Confidential (G&amp;C &amp; HOI Only)</option>
+                    <option value="Routed to Deputy HOI">Route to Deputy HOI (Discipline / Attendance / Welfare)</option>
+                    <option value="High Sensitivity (HOI Escalated)">Escalate Directly to HOI (High Sensitivity)</option>
                   </select>
                 </div>
               </div>
