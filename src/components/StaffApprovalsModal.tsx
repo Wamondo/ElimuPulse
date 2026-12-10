@@ -3,6 +3,7 @@ import { X, ShieldCheck, CheckCircle2, XCircle, Clock, UserCheck, Building2, Sav
 import { onValue, ref, update, set, remove } from 'firebase/database';
 import { rtdb } from '../services/firebase';
 import { useApp } from '../context/AppContext';
+import { getSubjectsForGrade } from '../services/gradingService';
 import { StaffDesignation, SchoolWing } from '../types';
 
 interface StaffApprovalsModalProps {
@@ -27,6 +28,8 @@ interface StaffUserEntry {
   createdAt?: number;
   isRosterOnly?: boolean;
   teacherRecordId?: string;
+  registeredSubjects?: string[];
+  subjectGrades?: Record<string, string[]>;
 }
 
 const DESIGNATION_OPTIONS: { value: StaffDesignation; label: string; group: string }[] = [
@@ -61,6 +64,9 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
   const [selectedDesignations, setSelectedDesignations] = useState<Record<string, StaffDesignation>>({});
   const [selectedWings, setSelectedWings] = useState<Record<string, SchoolWing>>({});
   const [selectedGrades, setSelectedGrades] = useState<Record<string, string>>({});
+  const [selectedSubjectsMap, setSelectedSubjectsMap] = useState<Record<string, string[]>>({});
+  const [selectedSubjectGradesMap, setSelectedSubjectGradesMap] = useState<Record<string, Record<string, string[]>>>({});
+  const [savedNoticeUid, setSavedNoticeUid] = useState<string | null>(null);
 
   const deriveWingFromGrade = (gradeLabel: string): SchoolWing => {
     if (/grade\s*(7|8|9)|jss|junior/i.test(gradeLabel || '')) return 'junior';
@@ -184,12 +190,32 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
         teacherType: mappedDesig,
         wing: mappedWing,
         assignedGrade: t.assignedGrade || '',
+        registeredSubjects: Array.isArray(t.registeredSubjects) ? t.registeredSubjects : [],
+        subjectGrades: t.subjectGrades || {},
         approved: true,
         schoolId: t.schoolId || activeSchoolId,
       };
     });
 
-    return [...baseUsers, ...rosterEntries];
+    const enrichedUsers = baseUsers.map((u) => {
+      const em = (u.email || '').trim().toLowerCase();
+      const nm = (u.name || '').trim().toLowerCase();
+      const matchedT = (teachers || []).find(
+        (t) =>
+          (em && (t.email || '').trim().toLowerCase() === em) ||
+          (nm && (t.name || '').trim().toLowerCase() === nm)
+      );
+      if (!matchedT) return u;
+      return {
+        ...u,
+        teacherRecordId: matchedT.id,
+        assignedGrade: u.assignedGrade || matchedT.assignedGrade || '',
+        registeredSubjects: Array.isArray(matchedT.registeredSubjects) ? matchedT.registeredSubjects : [],
+        subjectGrades: matchedT.subjectGrades || {},
+      };
+    });
+
+    return [...enrichedUsers, ...rosterEntries];
   }, [staffList, teachers, isOwner, currentUser?.isOwner, activeSchoolId]);
 
   const resolveSchoolLabel = (entry: StaffUserEntry) => {
@@ -200,33 +226,57 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
     return entry.schoolId;
   };
 
+  const allLearningAreas = useMemo(() => {
+    const names = new Set<string>();
+    ['Grade 1', 'Grade 4', 'Grade 7', 'Grade 8', 'Grade 9'].forEach((g) => {
+      getSubjectsForGrade(g).forEach((s) => names.add(s.name));
+    });
+    return Array.from(names);
+  }, []);
+
   const syncTeacherToRegistry = (
     staff: StaffUserEntry,
     designation: StaffDesignation,
     wing: SchoolWing,
-    assignedGrade?: string
+    assignedGrade?: string,
+    subjectsTaught?: string[],
+    subjectGradesTaught?: Record<string, string[]>
   ) => {
     const emailNorm = (staff.email || '').trim().toLowerCase();
+    const rawRosterId = staff.teacherRecordId || (staff.uid.startsWith('roster-') ? staff.uid.replace('roster-', '') : '');
     const existingTeacher = (teachers || []).find(
       (t) =>
+        (rawRosterId && t.id === rawRosterId) ||
         (emailNorm && t.email?.trim().toLowerCase() === emailNorm) ||
         t.nationalOrStaffId === `STAFF-${staff.uid.slice(0, 6).toUpperCase()}`
     );
 
-    const mappedTeacherType =
-      designation === 'class_teacher' || designation === 'senior_teacher' || designation === 'guidance_counseling'
-        ? designation
-        : 'subject_teacher';
+    const registryWing: 'Primary' | 'Junior' | 'Both' =
+      wing === 'primary' ? 'Primary' : wing === 'junior' ? 'Junior' : 'Both';
 
     const deptLabel =
       DESIGNATION_OPTIONS.find((d) => d.value === designation)?.label || staff.subject || 'Academic Faculty';
 
+    const finalSubjects =
+      subjectsTaught && subjectsTaught.length > 0
+        ? subjectsTaught
+        : existingTeacher?.registeredSubjects && existingTeacher.registeredSubjects.length > 0
+          ? existingTeacher.registeredSubjects
+          : (staff.subject || 'General')
+              .split(/[,&/]/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+
+    const finalSubjectGrades = subjectGradesTaught || existingTeacher?.subjectGrades || {};
+
     if (existingTeacher) {
       if (typeof updateTeacher === 'function') {
         updateTeacher(existingTeacher.id, {
-          teacherType: mappedTeacherType as any,
-          wing,
+          teacherType: designation as any,
+          wing: registryWing,
           assignedGrade: designation === 'class_teacher' ? (assignedGrade || '') : '',
+          registeredSubjects: finalSubjects,
+          subjectGrades: finalSubjectGrades,
           department: deptLabel,
         });
       }
@@ -239,20 +289,16 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
       return;
     }
 
-    const subjectsList = (staff.subject || 'Teaching Staff')
-      .split(/[,&/]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     addTeacher({
       name: staff.name || 'Approved Staff',
       phone: '0700000000',
       nationalOrStaffId: `STAFF-${staff.uid.slice(0, 6).toUpperCase()}`,
       email: staff.email || '',
-      teacherType: mappedTeacherType as any,
-      wing,
+      teacherType: designation as any,
+      wing: registryWing,
       assignedGrade: designation === 'class_teacher' ? (assignedGrade || '') : '',
-      registeredSubjects: subjectsList.length > 0 ? subjectsList : ['General'],
+      registeredSubjects: finalSubjects.length > 0 ? finalSubjects : ['General'],
+      subjectGrades: finalSubjectGrades,
       department: deptLabel,
       schoolId: staff.schoolId && staff.schoolId !== 'default' ? staff.schoolId : activeSchoolId,
     });
@@ -270,6 +316,8 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
       chosenDesignation === 'class_teacher'
         ? deriveWingFromGrade(chosenGrade)
         : (selectedWings[staff.uid] || staff.wing || 'all');
+    const chosenSubjects = selectedSubjectsMap[staff.uid] || staff.registeredSubjects || [];
+    const chosenSubjectGrades = selectedSubjectGradesMap[staff.uid] || staff.subjectGrades || {};
 
     const baseRole: 'admin' | 'teacher' | 'bursar' =
       chosenDesignation === 'bursar'
@@ -311,9 +359,9 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
         });
       }
 
-      if (['hoi', 'deputy_hoi', 'senior_teacher', 'exam_council', 'class_teacher', 'subject_teacher', 'guidance_counseling'].includes(chosenDesignation)) {
-        syncTeacherToRegistry(staff, chosenDesignation, chosenWing, chosenGrade);
-      }
+      syncTeacherToRegistry(staff, chosenDesignation, chosenWing, chosenGrade, chosenSubjects, chosenSubjectGrades);
+      setSavedNoticeUid(staff.uid);
+      setTimeout(() => setSavedNoticeUid((prev) => (prev === staff.uid ? null : prev)), 2500);
     } catch (err: any) {
       setActionError(err?.message || 'Approval failed. Check Realtime Database permissions.');
     } finally {
@@ -520,6 +568,91 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
                       </button>
                     </div>
                   </div>
+
+                  <div className="bg-white rounded-lg border border-slate-200 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+                        {currentDesig === 'class_teacher'
+                          ? 'Subjects & Grades Taught by This Class Teacher'
+                          : 'Subjects & Grades Taught (Universal Subject Allocation)'}
+                      </span>
+                      <span className="text-[10px] font-bold text-indigo-600">
+                        {(selectedSubjectsMap[staff.uid] || staff.registeredSubjects || []).length} selected
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                      {allLearningAreas.map((subj) => {
+                        const currentSubs = selectedSubjectsMap[staff.uid] || staff.registeredSubjects || [];
+                        const active = currentSubs.includes(subj);
+                        return (
+                          <button
+                            key={subj}
+                            type="button"
+                            onClick={() => {
+                              const nextSubs = active
+                                ? currentSubs.filter((x) => x !== subj)
+                                : [...currentSubs, subj];
+                              setSelectedSubjectsMap((prev) => ({ ...prev, [staff.uid]: nextSubs }));
+                            }}
+                            className={`px-2 py-0.5 rounded text-[10px] font-semibold border cursor-pointer ${
+                              active
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {subj}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {(selectedSubjectsMap[staff.uid] || staff.registeredSubjects || []).length > 0 && (
+                      <div className="pt-1.5 border-t border-slate-100 space-y-1.5">
+                        {(selectedSubjectsMap[staff.uid] || staff.registeredSubjects || []).map((subj) => {
+                          const mapForUser = selectedSubjectGradesMap[staff.uid] || staff.subjectGrades || {};
+                          const taughtGrades = mapForUser[subj] || [];
+                          return (
+                            <div key={subj} className="flex flex-wrap items-center gap-1 text-[10px]">
+                              <span className="font-bold text-slate-700 mr-1">{subj}:</span>
+                              {gradeOptionsList.map((gName) => {
+                                const gActive = taughtGrades.includes(gName);
+                                return (
+                                  <button
+                                    key={gName}
+                                    type="button"
+                                    onClick={() => {
+                                      const nextG = gActive
+                                        ? taughtGrades.filter((x) => x !== gName)
+                                        : [...taughtGrades, gName];
+                                      setSelectedSubjectGradesMap((prev) => ({
+                                        ...prev,
+                                        [staff.uid]: {
+                                          ...mapForUser,
+                                          [subj]: nextG,
+                                        },
+                                      }));
+                                    }}
+                                    className={`px-1.5 py-0.5 rounded border font-semibold cursor-pointer ${
+                                      gActive
+                                        ? 'bg-emerald-600 text-white border-emerald-600'
+                                        : 'bg-slate-50 text-slate-600 border-slate-200'
+                                    }`}
+                                  >
+                                    {gName}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {savedNoticeUid === staff.uid && (
+                    <div className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+                      Role, represented class/wing, and subject allocations saved!
+                    </div>
+                  )}
                 </div>
               );
             })
