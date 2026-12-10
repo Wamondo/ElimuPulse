@@ -339,6 +339,136 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     return (
       <div className="space-y-6">
+      {isGuidanceCounselor && teacherWorkspaceMode !== 'subject_teaching' && (
+        <div className="bg-white rounded-2xl border border-teal-200 p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-teal-100 pb-3">
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
+                Guidance, Counseling &amp; Senior School Career Pathways
+              </span>
+              <h2 className="text-base font-extrabold text-slate-900 mt-1">
+                Learner Welfare, Psychosocial Support &amp; CBC Career Guidance Desk
+              </h2>
+              <p className="text-xs text-slate-500">
+                Confidential counseling referrals, peer mentorship follow-ups, and Grade 7–9 Senior School pathway advisories (STEM, Social Sciences, Arts &amp; Sports Science).
+              </p>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="text-xl font-black text-teal-700">{guidanceCases.length}</div>
+              <div className="text-[10px] font-bold text-slate-500 uppercase">Logged Sessions</div>
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!gcLearner.trim()) return;
+              const next = [
+                {
+                  id: `gc-${Date.now()}`,
+                  learnerName: gcLearner.trim(),
+                  grade: gcGrade,
+                  category: gcCategory,
+                  pathway: gcPathway,
+                  notes: gcNotes.trim() || 'Confidential counseling & career mentorship session recorded.',
+                  date: new Date().toISOString().slice(0, 10),
+                },
+                ...guidanceCases,
+              ];
+              setGuidanceCases(next);
+              localStorage.setItem('elimupulse_guidance_cases', JSON.stringify(next));
+              setGcLearner('');
+              setGcNotes('');
+            }}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-teal-50/50 border border-teal-100 rounded-xl p-3.5"
+          >
+            <div className="sm:col-span-3">
+              <label className="block text-[10px] font-bold text-slate-600 mb-1">Learner Name / Adm No.</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Faith Nekesa"
+                value={gcLearner}
+                onChange={(e) => setGcLearner(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-bold text-slate-600 mb-1">Grade / Class</label>
+              <select
+                value={gcGrade}
+                onChange={(e) => setGcGrade(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                {['PP1', 'PP2', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9'].map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-[10px] font-bold text-slate-600 mb-1">Counseling / Career Focus</label>
+              <select
+                value={gcCategory}
+                onChange={(e) => setGcCategory(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                <option>Academic &amp; Career Pathway Advisory</option>
+                <option>Psychosocial &amp; Emotional Support</option>
+                <option>Discipline &amp; Peer Mentorship</option>
+                <option>Parent / Guardian Welfare Conference</option>
+              </select>
+            </div>
+            <div className="sm:col-span-4">
+              <label className="block text-[10px] font-bold text-slate-600 mb-1">Recommended CBC Senior Pathway</label>
+              <select
+                value={gcPathway}
+                onChange={(e) => setGcPathway(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                <option>STEM (Science, Technology, Engineering &amp; Math)</option>
+                <option>Social Sciences (Humanities &amp; Business)</option>
+                <option>Arts &amp; Sports Science</option>
+                <option>General Primary Holistic Support</option>
+              </select>
+            </div>
+            <div className="sm:col-span-9">
+              <input
+                type="text"
+                placeholder="Confidential session summary & action plan..."
+                value={gcNotes}
+                onChange={(e) => setGcNotes(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div className="sm:col-span-3 flex justify-end">
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
+              >
+                + Record Session
+              </button>
+            </div>
+          </form>
+
+          {guidanceCases.length > 0 && (
+            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+              {guidanceCases.map((c) => (
+                <div key={c.id} className="p-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="font-bold text-slate-900">
+                      {c.learnerName} <span className="text-teal-700">({c.grade})</span> ·{' '}
+                      <span className="text-indigo-700">{c.category}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 mt-0.5">{c.notes}</div>
+                    <div className="text-[10px] font-semibold text-emerald-700 mt-0.5">Pathway: {c.pathway}</div>
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-400 shrink-0">{c.date}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {!isPureSubjectTeacher && hasSubjectTeachingAllocation && (
         <div className="bg-indigo-50/90 border border-indigo-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-indigo-950">
@@ -1092,6 +1222,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const hasSubjectTeachingAllocation = Boolean(
     (currentMatchedTeacher?.registeredSubjects && currentMatchedTeacher.registeredSubjects.length > 0) ||
     (currentUser?.registeredSubjects && currentUser.registeredSubjects.length > 0)
+  );
+  const isGuidanceCounselor = Boolean(
+    currentUser?.adminDesignation === 'guidance_counseling' ||
+    currentUser?.teacherType === 'guidance_counseling' ||
+    currentMatchedTeacher?.teacherType === 'guidance_counseling'
   );
   const isPureSubjectTeacher = currentUser?.role === 'teacher' && currentUser?.teacherType === 'subject_teacher';
 

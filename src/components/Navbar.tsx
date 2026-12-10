@@ -156,13 +156,20 @@ export const Navbar: React.FC<NavbarProps> = ({
         (matchedRegTeacher?.registeredSubjects && matchedRegTeacher.registeredSubjects[0]) ||
         (currentUser.registeredSubjects && currentUser.registeredSubjects[0]) ||
         'Teaching Staff';
-      const isClassTeacher =
-        matchedRegTeacher?.teacherType === 'class_teacher' ||
-        currentUser.teacherType === 'class_teacher';
+      const effectiveType = matchedRegTeacher?.teacherType || currentUser.teacherType || currentUser.adminDesignation;
       const assignedGrade = matchedRegTeacher?.assignedGrade || currentUser.teacherGrade || '';
-      const designation = isClassTeacher
-        ? `Class Teacher${assignedGrade ? ` · ${assignedGrade}` : ''}`
-        : 'Subject Teacher';
+      const designation =
+        effectiveType === 'class_teacher'
+          ? `Class Teacher${assignedGrade ? ` · ${assignedGrade}` : ''}`
+          : effectiveType === 'guidance_counseling'
+            ? 'Guidance & Career Teacher'
+            : effectiveType === 'senior_teacher'
+              ? 'Senior Teacher'
+              : effectiveType === 'exam_council'
+                ? 'Exam Officer / Council'
+                : effectiveType === 'deputy_hoi'
+                  ? 'Deputy HOI'
+                  : 'Subject Teacher';
       return { department: dept, designation };
     }
     if (currentUser.isOwner) {
