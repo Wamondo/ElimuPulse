@@ -275,13 +275,16 @@ const MainLayout: React.FC = () => {
                       { id: 'attendance', label: 'Attendance Registers', desc: 'View and print official class roll-call & term registers', icon: CalendarCheck, color: 'teal' },
                       { id: 'school', label: 'School Profile & Directory', desc: 'View official MoE/KNEC codes, grades & faculty directory', icon: Building2, color: 'violet' },
                     ]
-                  : activeDesignation === 'guidance_counseling'
+                  : activeDesignation === 'guidance_counseling' || currentUser?.teacherType === 'guidance_counseling'
                   ? [
                       { id: 'dashboard', label: 'Welfare & Career Dashboard', desc: 'Learner psychosocial support, absenteeism alerts & career pathways', icon: LayoutGrid, color: 'indigo' },
+                      { id: 'counseling', label: 'Confidential Case Log & Career Vault', desc: 'Restricted safeguarding, psychosocial notes & CBC Senior School pathway vault', icon: HeartHandshake, color: 'emerald' },
                       { id: 'learners', label: 'Learners & Welfare Profiles', desc: 'Monitor student welfare notes, medical alerts & guardian contacts', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance & Welfare Trends', desc: 'Identify chronic absenteeism & pastoral follow-up cases', icon: CalendarCheck, color: 'teal' },
-                      { id: 'counseling', label: 'Confidential Case Log', desc: 'Restricted safeguarding, psychosocial notes & CBE career pathway vault', icon: HeartHandshake, color: 'emerald' },
                       { id: 'reports', label: 'Academic & Pathway Reports', desc: 'Analyze learner strengths for Senior School STEM, Social Sciences & Arts pathways', icon: BarChart3, color: 'rose' },
+                      { id: 'scorecards', label: 'Subject Scoresheet', desc: 'Enter formative/summative marks & CBC rubrics (EE1–BE2) for taught subjects', icon: FileSpreadsheet, color: 'emerald' },
+                      { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand tracking, KICD schemes of work & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
+                      { id: 'timetable', label: 'My Teaching Timetable', desc: 'Weekly subject timetable & TSC lesson load', icon: CalendarCheck, color: 'violet' },
                     ]
                   : currentUser?.role === 'teacher' || activeDesignation === 'class_teacher'
                   ? currentUser?.teacherType === 'class_teacher' || activeDesignation === 'class_teacher'

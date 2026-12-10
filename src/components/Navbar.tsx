@@ -162,7 +162,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         effectiveType === 'class_teacher'
           ? `Class Teacher${assignedGrade ? ` · ${assignedGrade}` : ''}`
           : effectiveType === 'guidance_counseling'
-            ? 'Guidance & Career Teacher'
+            ? 'Guidance & Career · Subject Teacher'
             : effectiveType === 'senior_teacher'
               ? 'Senior Teacher'
               : effectiveType === 'exam_council'
@@ -183,7 +183,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       if (des === 'deputy_hoi') return { department: 'Academics, Discipline & Operations', designation: 'Deputy HOI' };
       if (des === 'senior_teacher') return { department: `Curriculum & Mentorship (${currentUser.wing || 'Both'} Wing)`, designation: 'Senior Teacher' };
       if (des === 'exam_council') return { department: 'Examinations & KNEC Assessment Council', designation: 'Exam Officer / Council' };
-      if (des === 'guidance_counseling') return { department: 'Learner Welfare & Career Guidance', designation: 'Guidance & Career Teacher' };
+      if (des === 'guidance_counseling') return { department: 'Learner Welfare & Career Guidance', designation: 'Guidance & Career · Subject Teacher' };
       if (des === 'registry_clerk') return { department: 'Front Office & KEMIS Registry', designation: 'School Secretary / Clerk' };
       return { department: currentUser.department || 'Institutional Leadership & Governance', designation: 'HOI (Head of Institution)' };
     }
@@ -204,6 +204,18 @@ export const Navbar: React.FC<NavbarProps> = ({
       ];
     }
     if (currentUser?.role === 'teacher') {
+      if (currentUser?.teacherType === 'guidance_counseling' || currentUser?.adminDesignation === 'guidance_counseling') {
+        return [
+          { id: 'dashboard', label: 'Welfare & Career Dashboard' },
+          { id: 'counseling', label: 'Confidential Case Log' },
+          { id: 'learners', label: 'Learners & Welfare' },
+          { id: 'attendance', label: 'Attendance & Welfare' },
+          { id: 'reports', label: 'Pathway Reports' },
+          { id: 'scorecards', label: 'Subject Scoresheet' },
+          { id: 'curriculum', label: 'Strands & Schemes' },
+          { id: 'timetable', label: 'My Timetable' },
+        ];
+      }
       if (currentUser?.teacherType === 'class_teacher') {
         const gradeLabel = currentUser?.teacherGrade || 'Class';
         return [
