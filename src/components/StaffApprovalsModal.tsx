@@ -243,11 +243,13 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
     subjectGradesTaught?: Record<string, string[]>
   ) => {
     const emailNorm = (staff.email || '').trim().toLowerCase();
+    const nameNorm = (staff.name || '').trim().toLowerCase();
     const rawRosterId = staff.teacherRecordId || (staff.uid.startsWith('roster-') ? staff.uid.replace('roster-', '') : '');
     const existingTeacher = (teachers || []).find(
       (t) =>
         (rawRosterId && t.id === rawRosterId) ||
         (emailNorm && t.email?.trim().toLowerCase() === emailNorm) ||
+        (nameNorm && (t.name || '').trim().toLowerCase() === nameNorm) ||
         t.nationalOrStaffId === `STAFF-${staff.uid.slice(0, 6).toUpperCase()}`
     );
 

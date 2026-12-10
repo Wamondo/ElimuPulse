@@ -1930,15 +1930,25 @@ export const SchoolAcademicSetupView: React.FC = () => {
                         <div className="text-[10px] text-slate-400 font-mono">{t.email}</div>
                       </td>
                       <td className="py-3 px-3">
-                        {t.teacherType === 'class_teacher' ? (
-                          <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            Class Teacher · {t.assignedGrade}
-                          </span>
-                        ) : (
-                          <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                            Subject Teacher
-                          </span>
-                        )}
+                        {(() => {
+                          const roleLabels: Record<string, { label: string; cls: string }> = {
+                            hoi: { label: 'Head of Institution (HOI)', cls: 'bg-amber-50 text-amber-900 border-amber-300' },
+                            deputy_hoi: { label: 'Deputy HOI', cls: 'bg-purple-50 text-purple-900 border-purple-200' },
+                            senior_teacher: { label: 'Senior Teacher (C4/C5)', cls: 'bg-sky-50 text-sky-900 border-sky-200' },
+                            exam_council: { label: 'Examinations Officer', cls: 'bg-rose-50 text-rose-900 border-rose-200' },
+                            class_teacher: { label: `Class Teacher · ${t.assignedGrade || 'Assigned'}`, cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+                            guidance_counseling: { label: 'Guidance & Counseling', cls: 'bg-teal-50 text-teal-800 border-teal-200' },
+                            bursar: { label: 'Bursar / Accounts', cls: 'bg-orange-50 text-orange-800 border-orange-200' },
+                            registry_clerk: { label: 'Registry Clerk', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+                            subject_teacher: { label: 'Subject Teacher', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+                          };
+                          const badge = roleLabels[t.teacherType] || roleLabels.subject_teacher;
+                          return (
+                            <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${badge.cls}`}>
+                              {badge.label}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="py-3 px-3 font-mono font-medium text-slate-800">{t.phone}</td>
                       <td className="py-3 px-3 font-mono text-slate-700">
