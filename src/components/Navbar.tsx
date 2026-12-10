@@ -168,7 +168,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               : effectiveType === 'exam_council'
                 ? 'Exam Officer / Council'
                 : effectiveType === 'deputy_hoi'
-                  ? 'Deputy HOI'
+                  ? (assignedGrade ? `Deputy HOI · Class Teacher (${assignedGrade})` : 'Deputy HOI · Subject Teacher')
                   : 'Subject Teacher';
       return { department: dept, designation };
     }
@@ -180,7 +180,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
     if (currentUser.role === 'admin') {
       const des = currentUser.adminDesignation;
-      if (des === 'deputy_hoi') return { department: 'Academics, Discipline & Operations', designation: 'Deputy HOI' };
+      if (des === 'deputy_hoi') {
+        const extraRole = matchedRegTeacher?.assignedGrade || currentUser.teacherGrade
+          ? `Class Teacher (${matchedRegTeacher?.assignedGrade || currentUser.teacherGrade})`
+          : 'Subject Teacher';
+        return { department: 'Deputy Head of Institution', designation: `Deputy HOI · ${extraRole}` };
+      }
       if (des === 'senior_teacher') return { department: `Curriculum & Mentorship (${currentUser.wing || 'Both'} Wing)`, designation: 'Senior Teacher' };
       if (des === 'exam_council') return { department: 'Examinations & KNEC Assessment Council', designation: 'Exam Officer / Council' };
       if (des === 'guidance_counseling') return { department: 'Learner Welfare & Career Guidance', designation: 'Guidance & Career · Subject Teacher' };

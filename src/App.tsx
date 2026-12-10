@@ -251,7 +251,7 @@ const MainLayout: React.FC = () => {
 
             {/* Clean Module Buttons Grid */}
             {(() => {
-              const activeDesignation = currentUser?.ownerDesignation || currentUser?.adminDesignation;
+              const activeDesignation = currentUser?.ownerDesignation || currentUser?.adminDesignation || (['deputy_hoi', 'senior_teacher', 'exam_council', 'guidance_counseling', 'registry_clerk'].includes(currentUser?.teacherType || '') ? currentUser?.teacherType : undefined);
               const modules =
                 currentUser?.role === 'parent'
                   ? [
@@ -316,6 +316,9 @@ const MainLayout: React.FC = () => {
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Audit KICD schemes of work, strand mastery & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Master Timetable & Relief', desc: 'Clash-free master timetable, TSC workload & substitute cover', icon: CalendarCheck, color: 'emerald' },
                       { id: 'reports', label: 'Operational Reports', desc: 'Attendance summaries, enrollment & academic performance reports', icon: BarChart3, color: 'slate' },
+                      ...(currentUser?.teacherGrade
+                        ? [{ id: 'learners_class_nav', tab: 'learners', label: `My Class (${currentUser.teacherGrade})`, desc: 'Class learners, roll call & class teacher duties', icon: Users, color: 'sky' }]
+                        : []),
                     ]
                   : activeDesignation === 'senior_teacher'
                   ? [
