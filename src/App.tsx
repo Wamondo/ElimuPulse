@@ -251,7 +251,36 @@ const MainLayout: React.FC = () => {
 
             {/* Clean Module Buttons Grid */}
             {(() => {
-              const activeDesignation = currentUser?.ownerDesignation || currentUser?.adminDesignation || (['deputy_hoi', 'senior_teacher', 'exam_council', 'guidance_counseling', 'registry_clerk'].includes(currentUser?.teacherType || '') ? currentUser?.teacherType : undefined);
+              const matchedRosterTeacher =
+                currentUser?.role === 'teacher' && Array.isArray(teachers)
+                  ? teachers.find(
+                      (t: any) =>
+                        t.id === currentUser.id ||
+                        (t.email && currentUser.email && t.email.toLowerCase() === currentUser.email.toLowerCase()) ||
+                        (t.phone && currentUser.phone && t.phone.replace(/\D/g, '').slice(-9) === currentUser.phone.replace(/\D/g, '').slice(-9)) ||
+                        (t.name && currentUser.name && t.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+                    )
+                  : undefined;
+              const resolvedTeacherType = matchedRosterTeacher?.teacherType || currentUser?.teacherType;
+              const resolvedDepartment = (matchedRosterTeacher?.department || currentUser?.department || '').toLowerCase();
+              const inferredDeptDesignation =
+                resolvedDepartment.includes('deputy')
+                  ? 'deputy_hoi'
+                  : resolvedDepartment.includes('guidance') || resolvedDepartment.includes('counseling')
+                  ? 'guidance_counseling'
+                  : resolvedDepartment.includes('exam')
+                  ? 'exam_council'
+                  : resolvedDepartment.includes('senior teacher')
+                  ? 'senior_teacher'
+                  : resolvedDepartment.includes('registry') || resolvedDepartment.includes('clerk')
+                  ? 'registry_clerk'
+                  : undefined;
+              const activeDesignation =
+                currentUser?.ownerDesignation ||
+                currentUser?.adminDesignation ||
+                (['deputy_hoi', 'senior_teacher', 'exam_council', 'guidance_counseling', 'registry_clerk'].includes(resolvedTeacherType || '')
+                  ? resolvedTeacherType
+                  : inferredDeptDesignation);
               const modules =
                 currentUser?.role === 'parent'
                   ? [
@@ -316,6 +345,8 @@ const MainLayout: React.FC = () => {
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Audit KICD schemes of work, strand mastery & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Master Timetable & Relief', desc: 'Clash-free master timetable, TSC workload & substitute cover', icon: CalendarCheck, color: 'emerald' },
                       { id: 'reports', label: 'Operational Reports', desc: 'Attendance summaries, enrollment & academic performance reports', icon: BarChart3, color: 'slate' },
+                      { id: 'scorecards_teach_nav', tab: 'scorecards', label: 'My Subject Scoresheet', desc: 'Enter formative/summative marks for your taught subjects', icon: FileSpreadsheet, color: 'emerald' },
+                      { id: 'timetable_teach_nav', tab: 'timetable', label: 'My Teaching Timetable', desc: 'Weekly subject timetable & TSC lesson load', icon: CalendarCheck, color: 'violet' },
                       ...(currentUser?.teacherGrade
                         ? [{ id: 'learners_class_nav', tab: 'learners', label: `My Class (${currentUser.teacherGrade})`, desc: 'Class learners, roll call & class teacher duties', icon: Users, color: 'sky' }]
                         : []),
