@@ -53,7 +53,7 @@ function isJuniorGrade(gradeName: string): boolean {
   return /grade\s*(7|8|9)|jss|junior/i.test(gradeName || '');
 }
 
-export const MasterTimetableView: React.FC = () => {
+export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal' }> = ({ initialMode = 'master' }) => {
   const {
     currentUser,
     grades,
@@ -257,6 +257,82 @@ export const MasterTimetableView: React.FC = () => {
     () => timetableSlots.filter((s) => s.grade.toLowerCase() === selectedGrade.toLowerCase()),
     [timetableSlots, selectedGrade]
   );
+
+  if (initialMode === 'personal') {
+    const taughtGrades = Array.from(new Set(myTaughtSlots.map((s) => s.grade)));
+    return (
+      <div className="space-y-5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-violet-600" />
+                <span>My Teaching Timetable ({currentUser?.name || 'Teacher'})</span>
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Personal weekly teaching schedule across your assigned grades{taughtGrades.length > 0 ? ` (${taughtGrades.join(', ')})` : ''}.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-extrabold text-violet-900">
+                Weekly Load: {myTaughtSlots.length} Lessons
+              </span>
+            </div>
+          </div>
+
+          {myTaughtSlots.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center space-y-1.5">
+              <p className="text-sm font-bold text-slate-800">No Personal Lessons Assigned Yet</p>
+              <p className="text-xs text-slate-500">
+                Once lessons are assigned to <strong>{currentUser?.name}</strong> in the Master Timetable, your personal multi-grade schedule will appear here automatically.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th className="p-2.5 text-left font-bold">Period / Time</th>
+                    {DAYS.map((d) => (
+                      <th key={d} className="p-2.5 text-left font-bold min-w-[140px]">{d}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {JUNIOR_LESSONS_BASE.map((period) => (
+                    <tr key={period.num} className="border-b border-slate-100 hover:bg-slate-50/70">
+                      <td className="p-2.5 font-mono font-bold text-slate-700 whitespace-nowrap">
+                        <div>Lesson {period.num}</div>
+                        <div className="text-[10px] font-normal text-slate-500">{period.time}</div>
+                      </td>
+                      {DAYS.map((d) => {
+                        const cellSlots = myTaughtSlots.filter((s) => s.day === d && s.lessonNumber === period.num);
+                        return (
+                          <td key={d} className="p-2 align-top">
+                            {cellSlots.length === 0 ? (
+                              <span className="text-[11px] text-slate-300">—</span>
+                            ) : (
+                              cellSlots.map((slot) => (
+                                <div key={slot.id} className="rounded-lg bg-violet-50 border border-violet-200 p-2 mb-1">
+                                  <div className="font-extrabold text-violet-950">{slot.subjectName}</div>
+                                  <div className="text-[11px] font-bold text-indigo-700">{slot.grade}</div>
+                                  {slot.room && <div className="text-[10px] text-slate-500">Room: {slot.room}</div>}
+                                </div>
+                              ))
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

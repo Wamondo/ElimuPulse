@@ -451,7 +451,7 @@ const MainLayout: React.FC = () => {
                   : activeTab === 'curriculum'
                   ? 'Strands, KICD Schemes & Exam Invigilation'
                   : activeTab === 'timetable'
-                  ? 'Master Timetable & TSC Workload'
+                  ? (timetableMode === 'personal' ? 'My Teaching Timetable' : 'Master Timetable & TSC Workload')
                   : 'Monthly Reports'}
               </span>
             </div>
@@ -496,7 +496,7 @@ const MainLayout: React.FC = () => {
 
             {activeTab === 'counseling' && <CounselingLogView />}
             {activeTab === 'curriculum' && <CurriculumAndExamsView />}
-            {activeTab === 'timetable' && <MasterTimetableView />}
+            {activeTab === 'timetable' && <MasterTimetableView initialMode={timetableMode} />}
           </div>
         )}
       </main>
