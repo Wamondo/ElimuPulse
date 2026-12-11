@@ -262,7 +262,7 @@ const MainLayout: React.FC = () => {
                     )
                   : undefined;
               const resolvedTeacherType = matchedRosterTeacher?.teacherType || currentUser?.teacherType;
-              const resolvedDepartment = (matchedRosterTeacher?.department || currentUser?.department || '').toLowerCase();
+              const resolvedDepartment = `${matchedRosterTeacher?.department || ''} ${currentUser?.department || ''} ${currentUser?.adminDesignation || ''} ${currentUser?.teacherType || ''}`.toLowerCase();
               const inferredDeptDesignation =
                 resolvedDepartment.includes('deputy')
                   ? 'deputy_hoi'
