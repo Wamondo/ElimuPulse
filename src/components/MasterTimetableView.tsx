@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { ref, onValue, set } from 'firebase/database';
+import { db } from '../services/firebase';
 import { DayOfWeek } from '../types';
 import { getSubjectsForGrade } from '../services/gradingService';
 import { Calendar, AlertTriangle, UserCheck, Plus, Trash2, CheckCircle2, Clock } from 'lucide-react';
@@ -97,7 +99,67 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
   const [masterBoardMode, setMasterBoardMode] = useState<'all_teachers' | 'all_classes' | 'single_grade'>('all_teachers');
   const [masterDay, setMasterDay] = useState<DayOfWeek>('Monday');
   const [includePrimaryPrep, setIncludePrimaryPrep] = useState<boolean>(false);
-  const [jssAfter1520Mode, setJssAfter1520Mode] = useState<'clubs_then_games' | 'games_at_1520'>('clubs_then_games');
+  const [slot9Type, setSlot9Type] = useState<'lesson' | 'activity' | 'disabled'>('lesson');
+  const [slot9Title, setSlot9Title] = useState<string>('Lesson 9 / Clubs');
+  const [slot9ByDay, setSlot9ByDay] = useState<Record<string, { type: 'lesson' | 'activity' | 'disabled'; title: string }>>({
+    Monday: { type: 'lesson', title: 'Lesson 9' },
+    Tuesday: { type: 'activity', title: 'Clubs & Societies' },
+    Wednesday: { type: 'lesson', title: 'Lesson 9' },
+    Thursday: { type: 'activity', title: 'Guidance & Counseling / PPI' },
+    Friday: { type: 'activity', title: 'Games & Co-Curricular' },
+  });
+  const [slot9ScheduleMode, setSlot9ScheduleMode] = useState<'uniform' | 'per_day'>('uniform');
+  const [slot9SavedNotice, setSlot9SavedNotice] = useState<boolean>(false);
+
+  const canConfigureSlot9 = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === 'admin' ||
+    ['deputy_hoi', 'senior_teacher'].includes(currentUser?.adminDesignation || '') ||
+    /deputy\s*head|dhoi|head\s*of\s*institution|hoi/i.test(currentUser?.department || '')
+  );
+
+  const activeSchoolId = (currentUser as any)?.schoolId || 'mwivona-comprehensive';
+
+  useEffect(() => {
+    try {
+      const cfgRef = ref(db, `schools/${activeSchoolId}/timetableConfig/slot9`);
+      const unsub = onValue(cfgRef, (snap) => {
+        const val = snap.val();
+        if (val) {
+          if (val.scheduleMode) setSlot9ScheduleMode(val.scheduleMode);
+          if (val.type) setSlot9Type(val.type);
+          if (val.title) setSlot9Title(val.title);
+          if (val.byDay) setSlot9ByDay((prev) => ({ ...prev, ...val.byDay }));
+        }
+      });
+      return () => unsub();
+    } catch (_) {}
+  }, [activeSchoolId]);
+
+  const handleSaveSlot9Config = async () => {
+    try {
+      await set(ref(db, `schools/${activeSchoolId}/timetableConfig/slot9`), {
+        scheduleMode: slot9ScheduleMode,
+        type: slot9Type,
+        title: slot9Title.trim() || (slot9Type === 'lesson' ? 'Lesson 9' : 'School Activity'),
+        byDay: slot9ByDay,
+        updatedBy: currentUser?.name || 'DHOI / HOI',
+        updatedAt: Date.now(),
+      });
+      setSlot9SavedNotice(true);
+      setTimeout(() => setSlot9SavedNotice(false), 3000);
+    } catch (err) {
+      console.error('Failed saving Slot 9 config:', err);
+    }
+  };
+
+  const getSlot9MetaForDay = (targetDay: DayOfWeek) => {
+    if (slot9ScheduleMode === 'per_day') {
+      const entry = slot9ByDay[targetDay] || { type: 'lesson', title: 'Lesson 9' };
+      return entry;
+    }
+    return { type: slot9Type, title: slot9Title || (slot9Type === 'lesson' ? 'Lesson 9' : 'School Activity') };
+  };
   const [isDoubleLesson, setIsDoubleLesson] = useState<boolean>(false);
   const [day, setDay] = useState<DayOfWeek>('Monday');
   const [lessonNumber, setLessonNumber] = useState<number>(1);
@@ -130,15 +192,25 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
     );
   }, [timetableSlots, myTeacherProfile]);
 
-  // Wing-specific lesson periods & bell schedule
+  // Wing-specific lesson periods & bell schedule (Slot 9 configurable by DHOI / HOI)
   const activeLessons = useMemo<LessonPeriodDef[]>(() => {
     if (isJunior) {
-      return jssAfter1520Mode === 'clubs_then_games'
-        ? [...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT]
-        : JUNIOR_LESSONS_BASE;
+      if (slot9ScheduleMode === 'uniform' && slot9Type === 'disabled') {
+        return JUNIOR_LESSONS_BASE;
+      }
+      const label =
+        slot9ScheduleMode === 'per_day'
+          ? 'Configurable (L9 / Activity)'
+          : slot9Type === 'lesson'
+          ? slot9Title || 'Lesson 9'
+          : slot9Title || 'School Activity';
+      return [
+        ...JUNIOR_LESSONS_BASE,
+        { num: 9, time: '15:20 - 16:00', blockLabel: label },
+      ];
     }
     return includePrimaryPrep ? [...PRIMARY_LESSONS_STANDARD, PRIMARY_PREP_LESSON] : PRIMARY_LESSONS_STANDARD;
-  }, [isJunior, jssAfter1520Mode, includePrimaryPrep]);
+  }, [isJunior, slot9ScheduleMode, slot9Type, slot9Title, includePrimaryPrep]);
 
   // Wing- & Grade-filtered learning areas (e.g., Grade 1 shows ONLY Lower Primary learning areas)
   const wingSubjects = useMemo(() => {
@@ -301,10 +373,10 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                   </tr>
                 </thead>
                 <tbody>
-                  {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((period) => (
+                  {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: slot9ScheduleMode === 'per_day' ? 'L9 / Activity' : slot9Title }].filter((p) => !(p.num === 9 && slot9ScheduleMode === 'uniform' && slot9Type === 'disabled')).map((period) => (
                     <tr key={period.num} className="border-b border-slate-100 hover:bg-slate-50/70">
                       <td className="p-2.5 font-mono font-bold text-slate-700 whitespace-nowrap">
-                        <div>Lesson {period.num}</div>
+                        <div>{period.num === 9 ? (slot9ScheduleMode === 'per_day' ? '15:20 Slot (L9 / Activity)' : slot9Title) : `Lesson ${period.num}`}</div>
                         <div className="text-[10px] font-normal text-slate-500">{period.time}</div>
                       </td>
                       {DAYS.map((d) => {
@@ -354,14 +426,9 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {isJunior ? (
-              <select
-                value={jssAfter1520Mode}
-                onChange={(e) => setJssAfter1520Mode(e.target.value as any)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
-              >
-                <option value="clubs_then_games">15:20–16:00 Clubs/Counseling, Games 16:00</option>
-                <option value="games_at_1520">Release for Games at 15:20</option>
-              </select>
+              <span className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800">
+                15:20–16:00: {slot9ScheduleMode === 'per_day' ? 'Custom Daily Schedule' : slot9Type === 'disabled' ? 'Released (No L9)' : slot9Title}
+              </span>
             ) : (
               <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
                 <input
@@ -404,7 +471,11 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
             <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-semibold">Prep: 13:30–14:00</span>
             <span className="px-2 py-0.5 rounded bg-white border border-indigo-200">L7–L8: 14:00–15:20</span>
             <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-900 font-semibold">
-              {jssAfter1520Mode === 'clubs_then_games' ? '15:20–16:00 Clubs/Counseling · 16:00 Games' : '15:20 Games'}
+              {slot9ScheduleMode === 'per_day'
+                ? '15:20–16:00 Daily Configured Slot · 16:00 Games'
+                : slot9Type === 'disabled'
+                ? '15:20 Release / Games'
+                : `15:20–16:00 ${slot9Title} · 16:00 Games`}
             </span>
           </div>
         )}
@@ -416,9 +487,9 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
               <Clock className="w-3.5 h-3.5" />
               <span>
                 {isJunior
-                  ? jssAfter1520Mode === 'clubs_then_games'
-                    ? '08:20 – 16:00 + Games'
-                    : '08:20 – 15:20 + Games'
+                  ? slot9ScheduleMode === 'uniform' && slot9Type === 'disabled'
+                    ? '08:20 – 15:20 + Games'
+                    : '08:20 – 16:00 + Games'
                   : includePrimaryPrep
                   ? '08:20 – 15:50 (35m + Prep)'
                   : '08:20 – 15:10 (35m)'}
@@ -445,6 +516,146 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
           </div>
         </div>
       </div>
+
+      {/* DHOI / HOI Configurable 15:20 - 16:00 (Slot 9) Panel */}
+      {canConfigureSlot9 && !isStrictClassTeacher && (
+        <div className="bg-white rounded-2xl border border-indigo-200 p-5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">
+                15:20 – 16:00 (Period 9) Schedule Configuration (DHOI / HOI Control)
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Set whether 15:20 – 16:00 runs as a regular academic lesson, a school activity (Clubs, Guidance, Remedial, PPI, Games), or differs per day.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSlot9ScheduleMode('uniform')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border ${slot9ScheduleMode === 'uniform' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}`}
+              >
+                Same Mon–Fri
+              </button>
+              <button
+                type="button"
+                onClick={() => setSlot9ScheduleMode('per_day')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border ${slot9ScheduleMode === 'per_day' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}`}
+              >
+                Custom Per Day
+              </button>
+            </div>
+          </div>
+
+          {slot9ScheduleMode === 'uniform' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">15:20 – 16:00 Mode</label>
+                <select
+                  value={slot9Type}
+                  onChange={(e) => {
+                    const next = e.target.value as 'lesson' | 'activity' | 'disabled';
+                    setSlot9Type(next);
+                    if (next === 'lesson') setSlot9Title('Lesson 9');
+                    if (next === 'activity' && (!slot9Title || slot9Title === 'Lesson 9')) setSlot9Title('Clubs & Societies');
+                  }}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="lesson">Academic Lesson (Lesson 9)</option>
+                  <option value="activity">School Activity (Clubs / Remedial / PPI / Games)</option>
+                  <option value="disabled">No Period 9 (Release at 15:20)</option>
+                </select>
+              </div>
+              {slot9Type !== 'disabled' && (
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    {slot9Type === 'lesson' ? 'Lesson Slot Label' : 'Activity Name (or choose preset)'}
+                  </label>
+                  <input
+                    type="text"
+                    list="slot9-presets"
+                    value={slot9Title}
+                    onChange={(e) => setSlot9Title(e.target.value)}
+                    placeholder="e.g., Lesson 9, Clubs, Remedial, Guidance, Games"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
+                  />
+                  <datalist id="slot9-presets">
+                    <option value="Lesson 9" />
+                    <option value="Clubs & Societies" />
+                    <option value="Guidance & Counseling / PPI" />
+                    <option value="Remedial / Supervised Prep" />
+                    <option value="Games & Co-Curricular" />
+                    <option value="Class Assembly / Clean-Up" />
+                  </datalist>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveSlot9Config}
+                  className="w-full py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  {slot9SavedNotice ? 'Saved to School Timetable!' : 'Apply to School Timetable'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {DAYS.map((d) => {
+                  const cfg = slot9ByDay[d] || { type: 'lesson', title: 'Lesson 9' };
+                  return (
+                    <div key={d} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5">
+                      <div className="text-xs font-extrabold text-slate-800">{d}</div>
+                      <select
+                        value={cfg.type}
+                        onChange={(e) => {
+                          const nextType = e.target.value as 'lesson' | 'activity' | 'disabled';
+                          setSlot9ByDay((prev) => ({
+                            ...prev,
+                            [d]: {
+                              type: nextType,
+                              title: nextType === 'lesson' ? 'Lesson 9' : nextType === 'activity' ? 'Clubs & Societies' : 'Released',
+                            },
+                          }));
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold"
+                      >
+                        <option value="lesson">Lesson</option>
+                        <option value="activity">Activity</option>
+                        <option value="disabled">Release 15:20</option>
+                      </select>
+                      {cfg.type !== 'disabled' && (
+                        <input
+                          type="text"
+                          value={cfg.title}
+                          onChange={(e) =>
+                            setSlot9ByDay((prev) => ({
+                              ...prev,
+                              [d]: { ...cfg, title: e.target.value },
+                            }))
+                          }
+                          placeholder="Activity or Lesson 9"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSaveSlot9Config}
+                  className="py-2 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  {slot9SavedNotice ? 'Daily Schedule Saved!' : 'Save Daily 15:20–16:00 Schedule'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Slot Builder + Substitute Relief Assignment */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -617,9 +828,11 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
               <thead>
                 <tr className="bg-slate-900 text-white">
                   <th className="py-2.5 px-3 sticky left-0 bg-slate-900 z-10 min-w-[155px]">Teacher</th>
-                  {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((l) => (
+                  {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: getSlot9MetaForDay(masterDay).title }]
+                    .filter((l) => !(l.num === 9 && getSlot9MetaForDay(masterDay).type === 'disabled'))
+                    .map((l) => (
                     <th key={l.num} className="py-2 px-2.5 text-center min-w-[125px]">
-                      <div>{l.num === 9 ? 'L9 / Clubs' : `L${l.num}`}</div>
+                      <div>{l.num === 9 ? getSlot9MetaForDay(masterDay).title : `L${l.num}`}</div>
                       <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
                     </th>
                   ))}
@@ -634,7 +847,9 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                         {timetableSlots.filter((s) => s.teacherId === t.id || (s.teacherName || '').trim().toLowerCase() === (t.name || '').trim().toLowerCase()).length} lessons/wk
                       </div>
                     </td>
-                    {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((l) => {
+                    {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: getSlot9MetaForDay(masterDay).title }]
+                    .filter((l) => !(l.num === 9 && getSlot9MetaForDay(masterDay).type === 'disabled'))
+                    .map((l) => {
                       const slot = timetableSlots.find(
                         (s) =>
                           s.day === masterDay &&
@@ -672,9 +887,11 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
               <thead>
                 <tr className="bg-slate-900 text-white">
                   <th className="py-2.5 px-3 sticky left-0 bg-slate-900 z-10 min-w-[130px]">Class / Grade</th>
-                  {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((l) => (
+                  {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: getSlot9MetaForDay(masterDay).title }]
+                    .filter((l) => !(l.num === 9 && getSlot9MetaForDay(masterDay).type === 'disabled'))
+                    .map((l) => (
                     <th key={l.num} className="py-2 px-2.5 text-center min-w-[125px]">
-                      <div>{l.num === 9 ? 'L9 / Clubs' : `L${l.num}`}</div>
+                      <div>{l.num === 9 ? getSlot9MetaForDay(masterDay).title : `L${l.num}`}</div>
                       <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
                     </th>
                   ))}
@@ -686,7 +903,9 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                     <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50 sticky left-0 z-10 border-r border-slate-200">
                       {g.name}
                     </td>
-                    {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((l) => {
+                    {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: getSlot9MetaForDay(masterDay).title }]
+                    .filter((l) => !(l.num === 9 && getSlot9MetaForDay(masterDay).type === 'disabled'))
+                    .map((l) => {
                       const slot = timetableSlots.find(
                         (s) => s.day === masterDay && s.lessonNumber === l.num && s.grade.toLowerCase() === g.name.toLowerCase()
                       );
@@ -723,7 +942,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                   <th className="py-2 px-3">Day</th>
                   {activeLessons.map((l) => (
                     <th key={l.num} className="py-2 px-2.5 text-center">
-                      <div>{l.num === 9 && isJunior ? '15:20 Slot' : `L${l.num}`}</div>
+                      <div>{l.num === 9 && isJunior ? getSlot9MetaForDay(day).title : `L${l.num}`}</div>
                       <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
                       {l.blockLabel && (
                         <div className="text-[9px] font-bold text-indigo-300">{l.blockLabel}</div>
