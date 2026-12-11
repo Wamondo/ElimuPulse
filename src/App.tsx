@@ -267,6 +267,8 @@ const MainLayout: React.FC = () => {
               const inferredDeptDesignation =
                 resolvedDepartment.includes('deputy')
                   ? 'deputy_hoi'
+                  : resolvedDepartment.includes('head of institution') || /\bhoi\b/.test(resolvedDepartment)
+                  ? 'hoi'
                   : resolvedDepartment.includes('guidance') || resolvedDepartment.includes('counseling')
                   ? 'guidance_counseling'
                   : resolvedDepartment.includes('exam')
@@ -279,7 +281,7 @@ const MainLayout: React.FC = () => {
               const activeDesignation =
                 currentUser?.ownerDesignation ||
                 currentUser?.adminDesignation ||
-                (['deputy_hoi', 'senior_teacher', 'exam_council', 'guidance_counseling', 'registry_clerk'].includes(resolvedTeacherType || '')
+                (['hoi', 'deputy_hoi', 'senior_teacher', 'exam_council', 'guidance_counseling', 'registry_clerk'].includes(resolvedTeacherType || '')
                   ? resolvedTeacherType
                   : inferredDeptDesignation);
               const modules =
@@ -352,7 +354,7 @@ const MainLayout: React.FC = () => {
                       { id: 'learners', label: 'Candidate & Learner Roll', desc: 'Verify candidate lists, UPI/admission numbers & grade cohorts', icon: Users, color: 'sky' },
                       { id: 'reports', label: 'Academic Analysis Reports', desc: 'Mean scores, grade distributions & CBC rubric analytics', icon: BarChart3, color: 'slate' },
                     ]
-                  : currentUser?.role === 'teacher' || activeDesignation === 'class_teacher'
+                  : (currentUser?.role === 'teacher' && activeDesignation !== 'hoi') || activeDesignation === 'class_teacher'
                   ? currentUser?.teacherType === 'class_teacher' || activeDesignation === 'class_teacher'
                     ? [
                         { id: 'dashboard', label: `Class Dashboard (${currentUser?.teacherGrade || 'Class'})`, desc: 'Class overview, daily tasks & teaching schedule', icon: LayoutGrid, color: 'indigo' },
@@ -383,6 +385,8 @@ const MainLayout: React.FC = () => {
                       { id: 'attendance', label: 'Attendance', desc: 'Daily roll call, term attendance registers & interruption snapshots', icon: CalendarCheck, color: 'teal' },
                       { id: 'counseling', label: 'Guidance & Safeguarding Vault', desc: 'Review confidential G&C logs, Deputy referrals & HOI safeguarding escalations', icon: HeartHandshake, color: 'emerald' },
                       { id: 'reports', label: 'Monthly Reports', desc: 'Financial summaries, attendance analytics & Ministry/KEMIS compliance reports', icon: BarChart3, color: 'slate' },
+                      { id: 'scorecards_teach_nav', tab: 'scorecards', label: 'My Subject Scoresheet', desc: 'Enter formative/summative marks for your taught subjects', icon: FileSpreadsheet, color: 'emerald' },
+                      { id: 'timetable_teach_nav', tab: 'timetable', label: 'My Teaching Timetable', desc: 'Weekly subject timetable & TSC lesson load', icon: CalendarCheck, color: 'violet' },
                     ];
 
               return (
