@@ -94,6 +94,8 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
   }, [currentUser, visibleGrades]);
 
   const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade);
+  const [masterBoardMode, setMasterBoardMode] = useState<'all_teachers' | 'all_classes' | 'single_grade'>('all_teachers');
+  const [masterDay, setMasterDay] = useState<DayOfWeek>('Monday');
   const [includePrimaryPrep, setIncludePrimaryPrep] = useState<boolean>(false);
   const [jssAfter1520Mode, setJssAfter1520Mode] = useState<'clubs_then_games' | 'games_at_1520'>('clubs_then_games');
   const [isDoubleLesson, setIsDoubleLesson] = useState<boolean>(false);
@@ -552,63 +554,216 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
         </form>
       </div>
 
-      {/* Weekly Timetable Matrix */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-sm font-extrabold text-slate-900">Weekly Class Timetable Matrix — {selectedGrade}</h2>
-          <span className="text-[11px] text-slate-500">
-            {isJunior
-              ? 'Breaks: 09:40–09:50 (10m) · Tea 11:10–11:30 (20m) · Lunch 12:50–13:30 · Prep 13:30–14:00'
-              : `35-min Primary lessons (Ends ${includePrimaryPrep ? '03:50 PM' : '03:10 PM'})`}
-          </span>
+      {/* Consolidated School Master Timetable Board (All Teachers & All Classes) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">
+              {masterBoardMode === 'all_teachers'
+                ? `Consolidated Master Timetable — All Teachers (${masterDay})`
+                : masterBoardMode === 'all_classes'
+                ? `Consolidated Master Timetable — All Classes (${masterDay})`
+                : `Weekly Class Timetable Matrix — ${selectedGrade}`}
+            </h2>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Houses all allocated lessons across every teacher and grade in real time.
+            </p>
+          </div>
+          {!isStrictClassTeacher && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMasterBoardMode('all_teachers')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border ${masterBoardMode === 'all_teachers' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`}
+              >
+                All Teachers Master
+              </button>
+              <button
+                type="button"
+                onClick={() => setMasterBoardMode('all_classes')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border ${masterBoardMode === 'all_classes' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`}
+              >
+                All Classes Master
+              </button>
+              <button
+                type="button"
+                onClick={() => setMasterBoardMode('single_grade')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border ${masterBoardMode === 'single_grade' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`}
+              >
+                Single Grade ({selectedGrade})
+              </button>
+            </div>
+          )}
         </div>
-        <div className="overflow-x-auto border border-slate-200 rounded-xl">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-900 text-white">
-                <th className="py-2 px-3">Day</th>
-                {activeLessons.map((l) => (
-                  <th key={l.num} className="py-2 px-2.5 text-center">
-                    <div>{l.num === 9 && isJunior ? '15:20 Slot' : `L${l.num}`}</div>
-                    <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
-                    {l.blockLabel && (
-                      <div className="text-[9px] font-bold text-indigo-300">{l.blockLabel}</div>
-                    )}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {DAYS.map((d) => (
-                <tr key={d}>
-                  <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50">{d}</td>
-                  {activeLessons.map((l) => {
-                    const slot = gradeSlots.find((s) => s.day === d && s.lessonNumber === l.num);
-                    return (
-                      <td key={l.num} className="py-2 px-2 border-l border-slate-100 align-top min-w-[115px]">
-                        {slot ? (
-                          <div className="rounded-lg bg-indigo-50 border border-indigo-200 p-2 relative group">
-                            <div className="font-bold text-indigo-950 text-[11px] leading-tight">{slot.subjectName}</div>
-                            <div className="text-[10px] text-indigo-700 mt-0.5">{slot.teacherName}</div>
-                            <button
-                              type="button"
-                              onClick={() => deleteTimetableSlot(slot.id)}
-                              className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                            >
-                              <Trash2 className="w-2.5 h-2.5" /> Remove
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[10px] text-slate-300">Free</span>
-                        )}
-                      </td>
-                    );
-                  })}
+
+        {(masterBoardMode === 'all_teachers' || masterBoardMode === 'all_classes') && !isStrictClassTeacher && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {DAYS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setMasterDay(d)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${masterDay === d ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {masterBoardMode === 'all_teachers' && !isStrictClassTeacher ? (
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="py-2.5 px-3 sticky left-0 bg-slate-900 z-10 min-w-[155px]">Teacher</th>
+                  {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((l) => (
+                    <th key={l.num} className="py-2 px-2.5 text-center min-w-[125px]">
+                      <div>{l.num === 9 ? 'L9 / Clubs' : `L${l.num}`}</div>
+                      <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {teachers.map((t) => (
+                  <tr key={t.id} className="hover:bg-slate-50/70">
+                    <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50 sticky left-0 z-10 border-r border-slate-200">
+                      <div>{t.name}</div>
+                      <div className="text-[10px] font-normal text-slate-500">
+                        {timetableSlots.filter((s) => s.teacherId === t.id || (s.teacherName || '').trim().toLowerCase() === (t.name || '').trim().toLowerCase()).length} lessons/wk
+                      </div>
+                    </td>
+                    {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((l) => {
+                      const slot = timetableSlots.find(
+                        (s) =>
+                          s.day === masterDay &&
+                          s.lessonNumber === l.num &&
+                          (s.teacherId === t.id || (s.teacherName || '').trim().toLowerCase() === (t.name || '').trim().toLowerCase())
+                      );
+                      return (
+                        <td key={l.num} className="py-2 px-2 border-l border-slate-100 align-top">
+                          {slot ? (
+                            <div className="rounded-lg bg-indigo-50 border border-indigo-200 p-2">
+                              <div className="font-extrabold text-indigo-950 text-[11px]">{slot.grade}</div>
+                              <div className="text-[10px] font-semibold text-indigo-700 leading-tight mt-0.5">{slot.subjectName}</div>
+                              <button
+                                type="button"
+                                onClick={() => deleteTimetableSlot(slot.id)}
+                                className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Trash2 className="w-2.5 h-2.5" /> Remove
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[10px] font-medium text-emerald-600/70">Free</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : masterBoardMode === 'all_classes' && !isStrictClassTeacher ? (
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="py-2.5 px-3 sticky left-0 bg-slate-900 z-10 min-w-[130px]">Class / Grade</th>
+                  {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((l) => (
+                    <th key={l.num} className="py-2 px-2.5 text-center min-w-[125px]">
+                      <div>{l.num === 9 ? 'L9 / Clubs' : `L${l.num}`}</div>
+                      <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {visibleGrades.map((g) => (
+                  <tr key={g.id} className="hover:bg-slate-50/70">
+                    <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50 sticky left-0 z-10 border-r border-slate-200">
+                      {g.name}
+                    </td>
+                    {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((l) => {
+                      const slot = timetableSlots.find(
+                        (s) => s.day === masterDay && s.lessonNumber === l.num && s.grade.toLowerCase() === g.name.toLowerCase()
+                      );
+                      return (
+                        <td key={l.num} className="py-2 px-2 border-l border-slate-100 align-top">
+                          {slot ? (
+                            <div className="rounded-lg bg-indigo-50 border border-indigo-200 p-2">
+                              <div className="font-bold text-indigo-950 text-[11px] leading-tight">{slot.subjectName}</div>
+                              <div className="text-[10px] text-indigo-700 mt-0.5">{slot.teacherName}</div>
+                              <button
+                                type="button"
+                                onClick={() => deleteTimetableSlot(slot.id)}
+                                className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Trash2 className="w-2.5 h-2.5" /> Remove
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-slate-300">Free</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="py-2 px-3">Day</th>
+                  {activeLessons.map((l) => (
+                    <th key={l.num} className="py-2 px-2.5 text-center">
+                      <div>{l.num === 9 && isJunior ? '15:20 Slot' : `L${l.num}`}</div>
+                      <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
+                      {l.blockLabel && (
+                        <div className="text-[9px] font-bold text-indigo-300">{l.blockLabel}</div>
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {DAYS.map((d) => (
+                  <tr key={d}>
+                    <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50">{d}</td>
+                    {activeLessons.map((l) => {
+                      const slot = gradeSlots.find((s) => s.day === d && s.lessonNumber === l.num);
+                      return (
+                        <td key={l.num} className="py-2 px-2 border-l border-slate-100 align-top min-w-[115px]">
+                          {slot ? (
+                            <div className="rounded-lg bg-indigo-50 border border-indigo-200 p-2 relative group">
+                              <div className="font-bold text-indigo-950 text-[11px] leading-tight">{slot.subjectName}</div>
+                              <div className="text-[10px] text-indigo-700 mt-0.5">{slot.teacherName}</div>
+                              <button
+                                type="button"
+                                onClick={() => deleteTimetableSlot(slot.id)}
+                                className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Trash2 className="w-2.5 h-2.5" /> Remove
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-slate-300">Free</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Teacher Workload Summary */}
