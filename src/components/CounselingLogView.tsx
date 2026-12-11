@@ -42,10 +42,21 @@ export interface CounselingCaseRecord {
 }
 
 export const CounselingLogView: React.FC = () => {
-  const { currentUser, learners, schoolProfile, addAuditLog } = useApp();
+  const { currentUser, teachers, learners, schoolProfile, addAuditLog } = useApp();
 
+  const matchedRosterTeacher = teachers.find(
+    (t) =>
+      (currentUser?.teacherId && t.id === currentUser.teacherId) ||
+      (currentUser?.email && t.email && t.email.toLowerCase() === currentUser.email.toLowerCase())
+  );
+  const deptAndRoleText = `${currentUser?.department || ""} ${matchedRosterTeacher?.department || ""} ${currentUser?.adminDesignation || ""} ${currentUser?.teacherType || ""}`.toLowerCase();
+  const isHoiByDept =
+    !deptAndRoleText.includes("deputy") &&
+    (deptAndRoleText.includes("head of institution") || /\bhoi\b/.test(deptAndRoleText));
   const activeDesignation = currentUser?.isOwner
     ? (currentUser.ownerDesignation || 'owner')
+    : isHoiByDept
+    ? 'hoi'
     : (currentUser?.adminDesignation || '');
 
   const isDeputyHoi =
