@@ -537,7 +537,7 @@ const MainLayout: React.FC = () => {
         onOpenSmsConfig={() => {}}
         onOpenMpesaConfig={() => {}}
       />
-      {(currentUser?.role === 'admin' || currentUser?.isOwner || currentUser?.adminDesignation === 'hoi' || (!/deputy/i.test(currentUser?.department || '') && /head of institution|\bhoi\b/i.test(currentUser?.department || ''))) && (
+      {(currentUser?.role === 'admin' || currentUser?.isOwner || currentUser?.adminDesignation === 'hoi' || currentUser?.teacherType === 'hoi' || (!/deputy/i.test(`${currentUser?.department || ''} ${currentUser?.title || ''}`) && /head of institution|\bhoi\b/i.test(`${currentUser?.department || ''} ${currentUser?.title || ''}`))) && (
         <>
           <button
             type="button"

@@ -1463,8 +1463,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return {
           ...base,
           name: resolvedTeacherName,
-          role: (!/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""}`) && (/head of institution|\bhoi\b/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""}`))) ? 'admin' : 'teacher',
-        adminDesignation: (!/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""}`) && (/head of institution|\bhoi\b/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""}`))) ? 'hoi' : (/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""}`) ? 'deputy_hoi' : undefined),
+          role: (!/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""} ${matchedTeacher.teacherType || ""}`) && (/head of institution|\bhoi\b/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""} ${matchedTeacher.teacherType || ""}`))) ? 'admin' : 'teacher',
+        adminDesignation: (!/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""} ${matchedTeacher.teacherType || ""}`) && (/head of institution|\bhoi\b/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""} ${matchedTeacher.teacherType || ""}`))) ? 'hoi' : (/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""}`) ? 'deputy_hoi' : undefined),
         department: matchedTeacher.department,
           teacherType: 'class_teacher',
           teacherGrade: resolvedRegisteredGrade,
