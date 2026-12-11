@@ -333,35 +333,40 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
     const targetSchoolId = staff.schoolId && staff.schoolId !== 'default' ? staff.schoolId : activeSchoolId;
     const emailKey = (staff.email || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
     try {
-      if (!staff.isRosterOnly) {
-        await update(ref(rtdb, `users/${staff.uid}`), {
-          approved: true,
-          role: baseRole,
-          designation: chosenDesignation,
-          adminDesignation: chosenDesignation,
-          teacherType: chosenDesignation,
-          assignedGrade: chosenGrade,
-          wing: chosenWing,
-          schoolId: targetSchoolId,
-        });
-      }
-      if (emailKey) {
-        await set(ref(rtdb, `pendingStaffRoles/${emailKey}`), {
-          approved: true,
-          name: staff.name || '',
-          email: (staff.email || '').trim().toLowerCase(),
-          role: baseRole,
-          designation: chosenDesignation,
-          adminDesignation: chosenDesignation,
-          teacherType: chosenDesignation,
-          assignedGrade: chosenGrade,
-          wing: chosenWing,
-          schoolId: targetSchoolId,
-          updatedAt: Date.now(),
-        });
+      syncTeacherToRegistry(staff, chosenDesignation, chosenWing, chosenGrade, chosenSubjects, chosenSubjectGrades);
+
+      try {
+        if (!staff.isRosterOnly) {
+          await update(ref(rtdb, `users/${staff.uid}`), {
+            approved: true,
+            role: baseRole,
+            designation: chosenDesignation,
+            adminDesignation: chosenDesignation,
+            teacherType: chosenDesignation,
+            assignedGrade: chosenGrade,
+            wing: chosenWing,
+            schoolId: targetSchoolId,
+          });
+        }
+        if (emailKey) {
+          await set(ref(rtdb, `pendingStaffRoles/${emailKey}`), {
+            approved: true,
+            name: staff.name || '',
+            email: (staff.email || '').trim().toLowerCase(),
+            role: baseRole,
+            designation: chosenDesignation,
+            adminDesignation: chosenDesignation,
+            teacherType: chosenDesignation,
+            assignedGrade: chosenGrade,
+            wing: chosenWing,
+            schoolId: targetSchoolId,
+            updatedAt: Date.now(),
+          });
+        }
+      } catch (rtdbUserErr) {
+        console.warn("Non-blocking user/pendingStaffRoles sync warning:", rtdbUserErr);
       }
 
-      syncTeacherToRegistry(staff, chosenDesignation, chosenWing, chosenGrade, chosenSubjects, chosenSubjectGrades);
       setSavedNoticeUid(staff.uid);
       setTimeout(() => setSavedNoticeUid((prev) => (prev === staff.uid ? null : prev)), 2500);
     } catch (err: any) {
@@ -375,6 +380,15 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
     setBusyUid(uid);
     setActionError(null);
     try {
+      if (uid.startsWith("roster-")) {
+        const rawId = uid.replace("roster-", "");
+        if (typeof updateTeacher === "function") {
+          updateTeacher(rawId, { teacherType: "subject_teacher" as any, department: "Suspended / Revoked" });
+        }
+        setSavedNoticeUid(uid);
+        setTimeout(() => setSavedNoticeUid((prev) => (prev === uid ? null : prev)), 2500);
+        return;
+      }
       if (currentlyApproved) {
         await update(ref(rtdb, `users/${uid}`), { approved: false });
       } else {
