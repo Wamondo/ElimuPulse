@@ -100,7 +100,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
   const [masterDay, setMasterDay] = useState<DayOfWeek>('Monday');
   const [includePrimaryPrep, setIncludePrimaryPrep] = useState<boolean>(false);
   const [slot9Type, setSlot9Type] = useState<'lesson' | 'activity' | 'disabled'>('lesson');
-  const [slot9Title, setSlot9Title] = useState<string>('Lesson 9 / Clubs');
+  const [slot9Title, setSlot9Title] = useState<string>('Period 9');
   const [slot9ByDay, setSlot9ByDay] = useState<Record<string, { type: 'lesson' | 'activity' | 'disabled'; title: string }>>({
     Monday: { type: 'lesson', title: 'Lesson 9' },
     Tuesday: { type: 'activity', title: 'Clubs & Societies' },
@@ -112,10 +112,14 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
   const [slot9SavedNotice, setSlot9SavedNotice] = useState<boolean>(false);
 
   const canConfigureSlot9 = Boolean(
-    currentUser?.isOwner ||
-    currentUser?.role === 'admin' ||
-    ['deputy_hoi', 'senior_teacher'].includes(currentUser?.adminDesignation || '') ||
-    /deputy\s*head|dhoi|head\s*of\s*institution|hoi/i.test(currentUser?.department || '')
+    !isStrictClassTeacher && (
+      currentUser?.isOwner ||
+      currentUser?.role === 'admin' ||
+      ['deputy_hoi', 'senior_teacher'].includes(currentUser?.adminDesignation || '') ||
+      /deputy|dhoi|head\s*of\s*institution|hoi|senior\s*teacher/i.test(
+        `${currentUser?.department || ''} ${currentUser?.adminDesignation || ''} ${currentUser?.role || ''}`
+      )
+    )
   );
 
   const activeSchoolId = (currentUser as any)?.schoolId || 'mwivona-comprehensive';
@@ -373,7 +377,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                   </tr>
                 </thead>
                 <tbody>
-                  {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: slot9ScheduleMode === 'per_day' ? 'L9 / Activity' : slot9Title }].filter((p) => !(p.num === 9 && slot9ScheduleMode === 'uniform' && slot9Type === 'disabled')).map((period) => (
+                  {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: slot9ScheduleMode === 'per_day' ? 'Period 9' : slot9Title }].filter((p) => !(p.num === 9 && slot9ScheduleMode === 'uniform' && slot9Type === 'disabled')).map((period) => (
                     <tr key={period.num} className="border-b border-slate-100 hover:bg-slate-50/70">
                       <td className="p-2.5 font-mono font-bold text-slate-700 whitespace-nowrap">
                         <div>{period.num === 9 ? (slot9ScheduleMode === 'per_day' ? '15:20 Slot (L9 / Activity)' : slot9Title) : `Lesson ${period.num}`}</div>
