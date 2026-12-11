@@ -299,7 +299,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                   </tr>
                 </thead>
                 <tbody>
-                  {JUNIOR_LESSONS_BASE.map((period) => (
+                  {[...JUNIOR_LESSONS_BASE, JUNIOR_CLUBS_SLOT].map((period) => (
                     <tr key={period.num} className="border-b border-slate-100 hover:bg-slate-50/70">
                       <td className="p-2.5 font-mono font-bold text-slate-700 whitespace-nowrap">
                         <div>Lesson {period.num}</div>

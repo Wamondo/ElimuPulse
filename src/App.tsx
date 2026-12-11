@@ -71,6 +71,7 @@ const MainLayout: React.FC = () => {
   );
 
   const [activeTab, setActiveTab] = useState<string>('menu');
+  const [timetableMode, setTimetableMode] = useState<'master' | 'personal'>('master');
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
   const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
