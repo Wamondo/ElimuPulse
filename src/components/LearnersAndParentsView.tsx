@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ref, remove } from 'firebase/database';
+import { rtdb } from '../services/firebase';
 import { useApp } from '../context/AppContext';
 import {
   LearnerRecord,

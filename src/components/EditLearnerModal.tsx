@@ -153,7 +153,7 @@ export const EditLearnerModal: React.FC<EditLearnerModalProps> = ({
         status,
         coCurriculars: coCurricularsInput.split(',').map((s) => s.trim()).filter(Boolean),
         cbePathwayPreference,
-        emergencyMedicalNotes: medicalNotes.trim() ? medicalNotes.trim() : undefined,
+        emergencyMedicalNotes: medicalNotes.trim() || '',
       });
 
       // 2. Update Parent Record if parent exists

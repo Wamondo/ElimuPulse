@@ -245,13 +245,11 @@ export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen
     const emailNorm = (staff.email || '').trim().toLowerCase();
     const nameNorm = (staff.name || '').trim().toLowerCase();
     const rawRosterId = staff.teacherRecordId || (staff.uid.startsWith('roster-') ? staff.uid.replace('roster-', '') : '');
-    const existingTeacher = (teachers || []).find(
-      (t) =>
-        (rawRosterId && t.id === rawRosterId) ||
-        (emailNorm && t.email?.trim().toLowerCase() === emailNorm) ||
-        (nameNorm && (t.name || '').trim().toLowerCase() === nameNorm) ||
-        t.nationalOrStaffId === `STAFF-${staff.uid.slice(0, 6).toUpperCase()}`
-    );
+    const existingTeacher =
+      (rawRosterId ? (teachers || []).find((t) => t.id === rawRosterId) : undefined) ||
+      (emailNorm ? (teachers || []).find((t) => t.email?.trim().toLowerCase() === emailNorm) : undefined) ||
+      (teachers || []).find((t) => t.nationalOrStaffId === `STAFF-${staff.uid.slice(0, 6).toUpperCase()}`) ||
+      (nameNorm ? (teachers || []).find((t) => (t.name || '').trim().toLowerCase() === nameNorm) : undefined);
 
     const registryWing: 'Primary' | 'Junior' | 'Both' =
       wing === 'primary' ? 'Primary' : wing === 'junior' ? 'Junior' : 'Both';
