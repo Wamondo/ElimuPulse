@@ -29,6 +29,8 @@ export interface CounselingCaseRecord {
   category: 'Psychosocial Welfare' | 'Career & Senior School Pathway' | 'Attendance & Home Follow-up' | 'Academic & Peer Support' | 'Child Protection / Safeguarding';
   sensitivityLevel: 'Standard Confidential' | 'Routed to Deputy HOI' | 'High Sensitivity (HOI Escalated)';
   deputyActionNote?: string;
+  hoiDirective?: string;
+  hoiDirectiveBy?: string;
   resolvedBy?: string;
   escalatedByDeputy?: boolean;
   cbePathwayRecommendation?: 'STEM' | 'Social Sciences' | 'Arts & Sports Science' | 'Undecided / Lower Grade';
@@ -62,6 +64,10 @@ export const CounselingLogView: React.FC = () => {
   const isDeputyHoi =
     activeDesignation === 'deputy_hoi' ||
     currentUser?.teacherType === 'deputy_hoi';
+
+  const isHoi =
+    activeDesignation === 'hoi' ||
+    Boolean(currentUser?.isOwner);
 
   const isAuthorized =
     Boolean(currentUser?.isOwner) ||
@@ -317,6 +323,28 @@ export const CounselingLogView: React.FC = () => {
     );
   };
 
+  const handleIssueHoiDirective = async (rec: CounselingCaseRecord) => {
+    const existing = rec.hoiDirective || "";
+    const directive = window.prompt(
+      `Enter official HOI Administrative Directive / Endorsement for ${rec.learnerName} (${rec.learnerGrade}):`,
+      existing
+    );
+    if (directive === null) return;
+    const trimmed = directive.trim();
+    if (!trimmed) return;
+    const hoiName = `${currentUser?.name || "Head of Institution"} (HOI)`;
+    await update(ref(rtdb, `schools/${schoolId}/counselingCases/${rec.id}`), {
+      hoiDirective: trimmed,
+      hoiDirectiveBy: hoiName,
+      updatedAt: new Date().toISOString(),
+    });
+    addAuditLog(
+      "Issued HOI Safeguarding Directive",
+      `${hoiName} issued administrative directive on case for ${rec.learnerName} (${rec.learnerGrade})`,
+      true
+    );
+  };
+
   const openCount = visibleCases.filter((c) => c.status !== 'Resolved / Closed').length;
   const escalatedCount = visibleCases.filter((c) => c.sensitivityLevel === 'High Sensitivity (HOI Escalated)').length;
   const pathwayCount = visibleCases.filter((c) => c.category === 'Career & Senior School Pathway').length;
@@ -489,7 +517,41 @@ export const CounselingLogView: React.FC = () => {
                   <span className="font-bold text-teal-800 block text-[11px]">Intervention &amp; Guidance Action Plan:</span>
                   <p className="text-slate-700 mt-0.5 whitespace-pre-line">{rec.interventionPlan}</p>
                 </div>
+                {rec.deputyActionNote && (
+                  <div className="pt-2 border-t border-slate-200/70">
+                    <span className="font-bold text-amber-800 block text-[11px]">Deputy HOI Routing Note:</span>
+                    <p className="text-slate-700 mt-0.5 whitespace-pre-line">{rec.deputyActionNote}</p>
+                  </div>
+                )}
+                {rec.hoiDirective && (
+                  <div className="pt-2 border-t border-indigo-200 bg-indigo-50/70 -mx-1 px-2.5 py-2 rounded-md">
+                    <span className="font-bold text-indigo-900 block text-[11px]">
+                      HOI Administrative Directive {rec.hoiDirectiveBy ? `(${rec.hoiDirectiveBy})` : ""}:
+                    </span>
+                    <p className="text-indigo-950 mt-0.5 whitespace-pre-line">{rec.hoiDirective}</p>
+                  </div>
+                )}
               </div>
+              {isHoi && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleIssueHoiDirective(rec)}
+                    className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    {rec.hoiDirective ? "Update HOI Directive" : "Issue HOI Directive"}
+                  </button>
+                  {rec.status !== "Resolved / Closed" && (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkSolved(rec)}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      HOI Sign-Off &amp; Close
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1">
                 <div className="flex items-center gap-2">
@@ -531,7 +593,7 @@ export const CounselingLogView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-teal-700" />
                 <h2 className="text-base font-bold text-slate-900">
-                  {editingCaseId ? 'Edit Confidential Case Log' : 'New Confidential Counseling Entry'}
+                  {editingCaseId ? 'Edit Confidential Case Log' : isHoi ? 'New HOI Executive Safeguarding Entry' : 'New Confidential Counseling Entry'}
                 </h2>
               </div>
               <button
@@ -608,9 +670,19 @@ export const CounselingLogView: React.FC = () => {
                     }
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
                   >
-                    <option value="Standard Confidential">Standard Confidential (G&amp;C &amp; HOI Only)</option>
-                    <option value="Routed to Deputy HOI">Route to Deputy HOI (Discipline / Attendance / Welfare)</option>
-                    <option value="High Sensitivity (HOI Escalated)">Escalate Directly to HOI (High Sensitivity)</option>
+                    {isHoi ? (
+                      <>
+                        <option value="Standard Confidential">HOI Executive Record (Assign to G&amp;C Teacher Follow-up)</option>
+                        <option value="Routed to Deputy HOI">Assign to Deputy HOI (Discipline / Welfare Action)</option>
+                        <option value="High Sensitivity (HOI Escalated)">HOI High-Priority Safeguarding Directive</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="Standard Confidential">Standard Confidential (G&amp;C &amp; HOI Only)</option>
+                        <option value="Routed to Deputy HOI">Route to Deputy HOI (Discipline / Attendance / Welfare)</option>
+                        <option value="High Sensitivity (HOI Escalated)">Escalate Directly to HOI (High Sensitivity)</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
