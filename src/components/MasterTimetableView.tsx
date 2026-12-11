@@ -161,12 +161,158 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
     }
   };
 
-  const getSlot9MetaForDay = (targetDay: DayOfWeek) => {
+    const getSlot9MetaForDay = (targetDay: DayOfWeek) => {
     if (slot9ScheduleMode === 'per_day') {
       const entry = slot9ByDay[targetDay] || { type: 'lesson', title: 'Lesson 9' };
       return entry;
     }
     return { type: slot9Type, title: slot9Title || (slot9Type === 'lesson' ? 'Lesson 9' : 'School Activity') };
+  };
+
+  // Teacher Morning Prep & Evening Prep self-booking state
+  const [myPrepSession, setMyPrepSession] = useState<'morning' | 'evening'>('evening');
+  const [myP9Day, setMyP9Day] = useState<DayOfWeek>('Monday');
+  const [myP9Grade, setMyP9Grade] = useState<string>(visibleGrades[0]?.name || 'Grade 7');
+  const [myP9Subject, setMyP9Subject] = useState<string>('');
+  const [myP9Error, setMyP9Error] = useState<string | null>(null);
+  const [myP9Success, setMyP9Success] = useState<string | null>(null);
+
+  const myP9Subjects = useMemo(() => {
+    const defs = getSubjectsForGrade(myP9Grade);
+    if (defs && defs.length > 0) return defs.map((d) => ({ id: d.code, name: d.name }));
+    return subjects;
+  }, [myP9Grade, subjects]);
+
+  useEffect(() => {
+    if (myP9Subjects.length > 0 && !myP9Subjects.some((s) => s.name === myP9Subject)) {
+      setMyP9Subject(myP9Subjects[0].name);
+    }
+  }, [myP9Grade, myP9Subjects, myP9Subject]);
+
+  // Determine all grades a given teacher teaches (from regular lessons L1-L8, teacher profile, or class teacher assignment)
+  const getTeacherAssignedGrades = (tId: string, tName: string): Set<string> => {
+    const result = new Set<string>();
+    const normName = (tName || '').trim().toLowerCase();
+    timetableSlots.forEach((s) => {
+      if (
+        s.lessonNumber >= 1 &&
+        s.lessonNumber <= 8 &&
+        ((tId && s.teacherId === tId) || (normName && (s.teacherName || '').trim().toLowerCase() === normName))
+      ) {
+        result.add(s.grade.trim().toLowerCase());
+      }
+    });
+    const tObj = teachers.find(
+      (t) => t.id === tId || (normName && (t.name || '').trim().toLowerCase() === normName)
+    );
+    if (tObj) {
+      if ((tObj as any).assignedGrade) result.add(String((tObj as any).assignedGrade).trim().toLowerCase());
+      if ((tObj as any).teacherGrade) result.add(String((tObj as any).teacherGrade).trim().toLowerCase());
+      if (Array.isArray((tObj as any).assignedGrades)) {
+        (tObj as any).assignedGrades.forEach((g: string) => result.add(String(g).trim().toLowerCase()));
+      }
+      if (Array.isArray((tObj as any).subjectsTaught)) {
+        (tObj as any).subjectsTaught.forEach((st: any) => {
+          if (st?.grade) result.add(String(st.grade).trim().toLowerCase());
+        });
+      }
+    }
+    grades.forEach((g) => {
+      if (
+        (tId && g.classTeacherId === tId) ||
+        (normName && (g.classTeacherName || '').trim().toLowerCase() === normName)
+      ) {
+        result.add(g.name.trim().toLowerCase());
+      }
+    });
+    return result;
+  };
+
+  // Check if another teacher who teaches any of this teacher's classes already booked Morning (0) or Evening (9) Prep
+  const findActiveClassPrepForTeacher = (
+    tId: string,
+    tName: string,
+    targetDay: DayOfWeek,
+    targetLessonNum: 0 | 9
+  ) => {
+    const taughtGrades = getTeacherAssignedGrades(tId, tName);
+    if (taughtGrades.size === 0) return null;
+    const normName = (tName || '').trim().toLowerCase();
+    return (
+      timetableSlots.find(
+        (s) =>
+          s.day === targetDay &&
+          s.lessonNumber === targetLessonNum &&
+          taughtGrades.has(s.grade.trim().toLowerCase()) &&
+          !(tId && s.teacherId === tId) &&
+          !(normName && (s.teacherName || '').trim().toLowerCase() === normName)
+      ) || null
+    );
+  };
+
+  const handleBookMyPrep = (e: React.FormEvent) => {
+    e.preventDefault();
+    setMyP9Error(null);
+    setMyP9Success(null);
+
+    const targetLessonNum: 0 | 9 = myPrepSession === 'morning' ? 0 : 9;
+    const sessionLabel =
+      myPrepSession === 'morning'
+        ? `Morning Prep (${getMorningPrepTime(myP9Day)})`
+        : 'Evening Prep (15:20–16:00)';
+
+    if (targetLessonNum === 9 && slot9ScheduleMode === 'uniform' && slot9Type === 'disabled') {
+      setMyP9Error('Evening Prep (15:20 - 16:00) is currently closed by DHOI / HOI.');
+      return;
+    }
+
+    const activeTeacherId = myTeacherProfile?.id || currentUser?.id || '';
+    const activeTeacherName = myTeacherProfile?.name || currentUser?.name || 'Teacher';
+
+    if (!activeTeacherId || !myP9Grade || !myP9Subject) {
+      setMyP9Error('Please select a grade and learning area.');
+      return;
+    }
+
+    const classClash = timetableSlots.find(
+      (s) =>
+        s.day === myP9Day &&
+        s.lessonNumber === targetLessonNum &&
+        s.grade.toLowerCase() === myP9Grade.toLowerCase()
+    );
+    if (classClash) {
+      setMyP9Error(
+        `${myP9Grade} already has an Active Session (${classClash.subjectName}) booked during ${sessionLabel} on ${myP9Day} by ${classClash.teacherName}.`
+      );
+      return;
+    }
+
+    const teacherClash = timetableSlots.find(
+      (s) =>
+        s.day === myP9Day &&
+        s.lessonNumber === targetLessonNum &&
+        (s.teacherId === activeTeacherId || (s.teacherName || '').trim().toLowerCase() === activeTeacherName.trim().toLowerCase())
+    );
+    if (teacherClash) {
+      setMyP9Error(`You already booked ${teacherClash.grade} (${teacherClash.subjectName}) during ${sessionLabel} on ${myP9Day}.`);
+      return;
+    }
+
+    saveTimetableSlot({
+      grade: myP9Grade,
+      day: myP9Day,
+      lessonNumber: targetLessonNum,
+      timeRange: myPrepSession === 'morning' ? getMorningPrepTime(myP9Day) : '15:20 - 16:00',
+      subjectName: myP9Subject,
+      teacherId: activeTeacherId,
+      teacherName: activeTeacherName,
+      room: myPrepSession === 'morning' ? 'Morning Prep' : 'Evening Prep',
+    });
+
+    setMyP9Success(
+      `Booked ${myP9Subject} for ${myP9Grade} on ${myP9Day} (${sessionLabel}). Every other teacher of ${myP9Grade} now sees "Active Session".`
+    );
+    setTimeout(() => setMyP9Success(null), 4000);
   };
   const [isDoubleLesson, setIsDoubleLesson] = useState<boolean>(false);
   const [day, setDay] = useState<DayOfWeek>('Monday');
@@ -186,19 +332,23 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
   const myTeacherProfile = useMemo(() => {
     return teachers.find(
       (t) =>
+        t.id === currentUser?.id ||
         currentUser?.id === `session-teacher-${t.id}` ||
+        (t.email && currentUser?.email && t.email.trim().toLowerCase() === currentUser.email.trim().toLowerCase()) ||
+        (t.phone && currentUser?.phone && t.phone.replace(/\D/g, '').slice(-9) === currentUser.phone.replace(/\D/g, '').slice(-9)) ||
         (t.name || '').trim().toLowerCase() === (currentUser?.name || '').trim().toLowerCase()
     );
   }, [teachers, currentUser]);
 
   const myTaughtSlots = useMemo(() => {
-    if (!myTeacherProfile) return [];
+    const targetName = (myTeacherProfile?.name || currentUser?.name || '').trim().toLowerCase();
     return timetableSlots.filter(
       (s) =>
-        s.teacherId === myTeacherProfile.id ||
-        (s.teacherName || '').trim().toLowerCase() === (myTeacherProfile.name || '').trim().toLowerCase()
+        (myTeacherProfile && s.teacherId === myTeacherProfile.id) ||
+        (currentUser?.id && s.teacherId === currentUser.id) ||
+        (targetName && (s.teacherName || '').trim().toLowerCase() === targetName)
     );
-  }, [timetableSlots, myTeacherProfile]);
+  }, [timetableSlots, myTeacherProfile, currentUser]);
 
   // Wing-specific lesson periods & bell schedule (Slot 9 configurable by DHOI / HOI)
   const activeLessons = useMemo<LessonPeriodDef[]>(() => {
@@ -341,7 +491,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
   );
 
   if (initialMode === 'personal') {
-    const taughtGrades = Array.from(new Set(myTaughtSlots.map((s) => s.grade)));
+    const taughtGrades = Array.from(new Set(myTaughtSlots.filter((s) => s.lessonNumber >= 1 && s.lessonNumber <= 8).map((s) => s.grade)));
     return (
       <div className="space-y-5">
         <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
@@ -357,85 +507,94 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-xl border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-extrabold text-violet-900">
-                Weekly Load: {myTaughtSlots.length} Lessons
+                Weekly Load: {myTaughtSlots.filter((s) => s.lessonNumber >= 1 && s.lessonNumber <= 8).length} Lessons
               </span>
             </div>
           </div>
 
-          {/* Teacher 15:20 - 16:00 (Period 9) Self-Booking Form */}
-          {!(slot9ScheduleMode === 'uniform' && slot9Type === 'disabled') && (
-            <form onSubmit={handleBookMyPeriod9} className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                <div>
-                  <h3 className="text-xs font-extrabold text-slate-900">
-                    Book 15:20 – 16:00 (Period 9) Lesson / Prep Session
-                  </h3>
-                  <p className="text-[11px] text-slate-600">
-                    Booking this slot displays in the DHOI Master Timetable under your account as <strong>Prep · Learning Area</strong>. Unbooked days follow the DHOI activity schedule.
-                  </p>
-                </div>
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 self-start sm:self-auto">
-                  15:20 – 16:00 Slot
-                </span>
+          {/* Teacher Morning Prep & Evening Prep Booking Form */}
+          <form onSubmit={handleBookMyPrep} className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <div>
+                <h3 className="text-xs font-extrabold text-slate-900">
+                  Book Morning Prep or Evening Prep Session
+                </h3>
+                <p className="text-[11px] text-slate-600">
+                  Book <strong>Morning Prep</strong> (07:00–07:40 Mon/Fri; 07:00–08:00 Tue–Thu) or <strong>Evening Prep</strong> (15:20–16:00). Every other teacher of that class automatically sees <strong>Active Session</strong>; unbooked teachers show <strong>Free</strong>.
+                </p>
               </div>
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 self-start sm:self-auto">
+                Prep Session Booking
+              </span>
+            </div>
 
-              {myP9Error && (
-                <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium">
-                  {myP9Error}
-                </div>
-              )}
-              {myP9Success && (
-                <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold">
-                  {myP9Success}
-                </div>
-              )}
+            {myP9Error && (
+              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium">
+                {myP9Error}
+              </div>
+            )}
+            {myP9Success && (
+              <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold">
+                {myP9Success}
+              </div>
+            )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Day</label>
-                  <select
-                    value={myP9Day}
-                    onChange={(e) => setMyP9Day(e.target.value as DayOfWeek)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
-                  >
-                    {DAYS.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Grade / Class</label>
-                  <select
-                    value={myP9Grade}
-                    onChange={(e) => setMyP9Grade(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
-                  >
-                    {grades.map((g) => (
-                      <option key={g.id} value={g.name}>{g.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Learning Area</label>
-                  <select
-                    value={myP9Subject}
-                    onChange={(e) => setMyP9Subject(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
-                  >
-                    {myP9Subjects.map((s) => (
-                      <option key={s.id} value={s.name}>{s.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <button
-                  type="submit"
-                  className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Prep Session</label>
+                <select
+                  value={myPrepSession}
+                  onChange={(e) => setMyPrepSession(e.target.value as 'morning' | 'evening')}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
                 >
-                  + Book 15:20 Session
-                </button>
+                  <option value="morning">Morning Prep (07:00)</option>
+                  <option value="evening">Evening Prep (15:20)</option>
+                </select>
               </div>
-            </form>
-          )}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Day</label>
+                <select
+                  value={myP9Day}
+                  onChange={(e) => setMyP9Day(e.target.value as DayOfWeek)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
+                >
+                  {DAYS.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Grade / Class</label>
+                <select
+                  value={myP9Grade}
+                  onChange={(e) => setMyP9Grade(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
+                >
+                  {grades.map((g) => (
+                    <option key={g.id} value={g.name}>{g.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Learning Area</label>
+                <select
+                  value={myP9Subject}
+                  onChange={(e) => setMyP9Subject(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold"
+                >
+                  {myP9Subjects.map((s) => (
+                    <option key={s.id} value={s.name}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+              >
+                + Book Prep Session
+              </button>
+            </div>
+          </form>
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-xs border-collapse">
@@ -451,31 +610,57 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                 </tr>
               </thead>
               <tbody>
-                <tr className="border-b border-slate-200 bg-teal-50/50">
+                <tr className="border-b border-slate-200 bg-teal-50/40">
                   <td className="p-2.5 font-mono font-bold text-teal-900 whitespace-nowrap">
                     <div>Morning Prep</div>
                     <div className="text-[10px] font-normal text-teal-700">Mon/Fri 07:00–07:40 · Tue–Thu 07:00–08:00</div>
                   </td>
-                  {DAYS.map((d) => (
-                    <td key={d} className="p-2 align-top">
-                      <div className="rounded-lg bg-teal-100/80 border border-teal-300 p-2 text-teal-950">
-                        <div className="font-extrabold text-[11px]">Morning Prep</div>
-                        <div className="text-[10px] font-semibold">{getMorningPrepTime(d)}</div>
-                      </div>
-                    </td>
-                  ))}
+                  {DAYS.map((d) => {
+                    const myMorn = myTaughtSlots.find((s) => s.day === d && s.lessonNumber === 0);
+                    const coTeacherMorn = !myMorn
+                      ? findActiveClassPrepForTeacher(myTeacherProfile?.id || currentUser?.id || '', myTeacherProfile?.name || currentUser?.name || '', d, 0)
+                      : null;
+                    return (
+                      <td key={d} className="p-2 align-top">
+                        {myMorn ? (
+                          <div className="rounded-lg bg-teal-100 border border-teal-300 p-2 text-teal-950">
+                            <div className="font-extrabold text-[11px]">Morning Prep · {myMorn.subjectName}</div>
+                            <div className="text-[10px] font-bold text-indigo-700">{myMorn.grade} ({getMorningPrepTime(d)})</div>
+                            <button
+                              type="button"
+                              onClick={() => deleteTimetableSlot(myMorn.id)}
+                              className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <Trash2 className="w-2.5 h-2.5" /> Cancel Booking
+                            </button>
+                          </div>
+                        ) : coTeacherMorn ? (
+                          <div className="rounded-lg bg-amber-50 border border-amber-300 p-2 text-amber-950">
+                            <div className="font-extrabold text-[11px]">Active Session</div>
+                            <div className="text-[10px] text-amber-800">{coTeacherMorn.grade} · {coTeacherMorn.subjectName} ({coTeacherMorn.teacherName})</div>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-emerald-700">Free</span>
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
-                {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: 'Prep / DHOI Activity' }]
+                {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00', blockLabel: 'Evening Prep / Activity' }]
                   .filter((p) => !(p.num === 9 && slot9ScheduleMode === 'uniform' && slot9Type === 'disabled'))
                   .map((period) => (
                     <tr key={period.num} className="border-b border-slate-100 hover:bg-slate-50/70">
                       <td className="p-2.5 font-mono font-bold text-slate-700 whitespace-nowrap">
-                        <div>{period.num === 9 ? 'Period 9 (15:20)' : `Lesson ${period.num}`}</div>
+                        <div>{period.num === 9 ? 'Evening Prep (15:20)' : `Lesson ${period.num}`}</div>
                         <div className="text-[10px] font-normal text-slate-500">{period.time}</div>
                       </td>
                       {DAYS.map((d) => {
                         const cellSlots = myTaughtSlots.filter((s) => s.day === d && s.lessonNumber === period.num);
-                        const fallback9 = period.num === 9 ? getSlot9FallbackForDay(d) : null;
+                        const coTeacherEve =
+                          period.num === 9 && cellSlots.length === 0
+                            ? findActiveClassPrepForTeacher(myTeacherProfile?.id || currentUser?.id || '', myTeacherProfile?.name || currentUser?.name || '', d, 9)
+                            : null;
+                        const fallback9 = period.num === 9 ? getSlot9MetaForDay(d) : null;
                         return (
                           <td key={d} className="p-2 align-top">
                             {cellSlots.length > 0 ? (
@@ -496,13 +681,18 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                                   )}
                                 </div>
                               ))
-                            ) : period.num === 9 && fallback9 && fallback9.type !== 'disabled' ? (
+                            ) : coTeacherEve ? (
+                              <div className="rounded-lg bg-amber-50 border border-amber-300 p-2">
+                                <div className="text-[11px] font-extrabold text-amber-950">Active Session</div>
+                                <div className="text-[10px] text-amber-800">{coTeacherEve.grade} · {coTeacherEve.subjectName} ({coTeacherEve.teacherName})</div>
+                              </div>
+                            ) : period.num === 9 && fallback9 && fallback9.type === 'activity' ? (
                               <div className="rounded-lg bg-purple-50 border border-purple-200 p-2">
-                                <div className="text-[10px] font-bold uppercase text-purple-700">School Activity</div>
+                                <div className="text-[10px] font-bold uppercase text-purple-700">DHOI Activity</div>
                                 <div className="text-[11px] font-extrabold text-purple-950">{fallback9.title}</div>
                               </div>
                             ) : (
-                              <span className="text-[11px] text-slate-300">—</span>
+                              <span className="text-[11px] font-semibold text-emerald-700">Free</span>
                             )}
                           </td>
                         );
@@ -1025,7 +1215,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                 : `Weekly Class Timetable Matrix — ${selectedGrade}`}
             </h2>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              Morning Prep: <strong>{getMorningPrepTime(masterDay)}</strong> · 15:20–16:00 shows booked teacher <strong>Prep · Learning Area</strong> or DHOI fallback activity (<strong>{getSlot9FallbackForDay(masterDay).title}</strong>).
+              Morning Prep: <strong>{getMorningPrepTime(masterDay)}</strong> · Booked prep marks co-teachers of that class as <strong>Active Session</strong> and unbooked teachers as <strong>Free</strong>.
             </p>
           </div>
           {!isStrictClassTeacher && (
@@ -1076,15 +1266,15 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
               <thead>
                 <tr className="bg-slate-900 text-white">
                   <th className="py-2.5 px-3 sticky left-0 bg-slate-900 z-10 min-w-[155px]">Teacher</th>
-                  <th className="py-2 px-2.5 text-center min-w-[115px] bg-teal-950">
+                  <th className="py-2 px-2.5 text-center min-w-[125px] bg-teal-950">
                     <div>Morning Prep</div>
                     <div className="text-[10px] font-normal text-teal-300">{getMorningPrepTime(masterDay)}</div>
                   </th>
                   {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00' }]
-                    .filter((l) => !(l.num === 9 && getSlot9FallbackForDay(masterDay).type === 'disabled'))
+                    .filter((l) => !(l.num === 9 && getSlot9MetaForDay(masterDay).type === 'disabled'))
                     .map((l) => (
                       <th key={l.num} className="py-2 px-2.5 text-center min-w-[130px]">
-                        <div>{l.num === 9 ? '15:20 Slot' : `L${l.num}`}</div>
+                        <div>{l.num === 9 ? 'Evening Prep / L9' : `L${l.num}`}</div>
                         <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
                       </th>
                     ))}
@@ -1092,20 +1282,47 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {teachers.map((t) => {
-                  const fallback9 = getSlot9FallbackForDay(masterDay);
+                  const fallback9 = getSlot9MetaForDay(masterDay);
+                  const mornSlot = timetableSlots.find(
+                    (s) =>
+                      s.day === masterDay &&
+                      s.lessonNumber === 0 &&
+                      (s.teacherId === t.id || (s.teacherName || '').trim().toLowerCase() === (t.name || '').trim().toLowerCase())
+                  );
+                  const activeCoMorn = !mornSlot ? findActiveClassPrepForTeacher(t.id, t.name, masterDay, 0) : null;
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/70">
                       <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50 sticky left-0 z-10 border-r border-slate-200">
                         <div>{t.name}</div>
                         <div className="text-[10px] font-normal text-slate-500">
-                          {timetableSlots.filter((s) => s.teacherId === t.id || (s.teacherName || '').trim().toLowerCase() === (t.name || '').trim().toLowerCase()).length} lessons/wk
+                          {timetableSlots.filter((s) => s.lessonNumber >= 1 && s.lessonNumber <= 8 && (s.teacherId === t.id || (s.teacherName || '').trim().toLowerCase() === (t.name || '').trim().toLowerCase())).length} lessons/wk
                         </div>
                       </td>
-                      <td className="py-2 px-2 border-l border-slate-100 align-top bg-teal-50/30">
-                        <div className="rounded-lg bg-teal-50 border border-teal-200 p-1.5 text-center">
-                          <div className="font-bold text-teal-900 text-[10px]">Morning Prep</div>
-                          <div className="text-[9px] text-teal-700">{getMorningPrepTime(masterDay)}</div>
-                        </div>
+                      <td className="py-2 px-2 border-l border-slate-100 align-top bg-teal-50/20">
+                        {mornSlot ? (
+                          <div className="rounded-lg bg-teal-100 border border-teal-300 p-2">
+                            <div className="font-extrabold text-slate-950 text-[11px]">{mornSlot.grade}</div>
+                            <div className="text-[10px] font-semibold text-teal-900 leading-tight mt-0.5">
+                              Morning Prep · {mornSlot.subjectName}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => deleteTimetableSlot(mornSlot.id)}
+                              className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <Trash2 className="w-2.5 h-2.5" /> Remove
+                            </button>
+                          </div>
+                        ) : activeCoMorn ? (
+                          <div className="rounded-lg bg-amber-50 border border-amber-300 p-2">
+                            <div className="font-extrabold text-amber-950 text-[11px]">Active Session</div>
+                            <div className="text-[10px] text-amber-800 leading-tight">
+                              {activeCoMorn.grade} · {activeCoMorn.teacherName}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-emerald-600">Free</span>
+                        )}
                       </td>
                       {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00' }]
                         .filter((l) => !(l.num === 9 && fallback9.type === 'disabled'))
@@ -1116,6 +1333,8 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                               s.lessonNumber === l.num &&
                               (s.teacherId === t.id || (s.teacherName || '').trim().toLowerCase() === (t.name || '').trim().toLowerCase())
                           );
+                          const activeCoEve =
+                            l.num === 9 && !slot ? findActiveClassPrepForTeacher(t.id, t.name, masterDay, 9) : null;
                           return (
                             <td key={l.num} className="py-2 px-2 border-l border-slate-100 align-top">
                               {slot ? (
@@ -1132,13 +1351,20 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                                     <Trash2 className="w-2.5 h-2.5" /> Remove
                                   </button>
                                 </div>
-                              ) : l.num === 9 ? (
+                              ) : activeCoEve ? (
+                                <div className="rounded-lg bg-amber-50 border border-amber-300 p-2">
+                                  <div className="font-extrabold text-amber-950 text-[11px]">Active Session</div>
+                                  <div className="text-[10px] text-amber-800 leading-tight">
+                                    {activeCoEve.grade} · {activeCoEve.teacherName}
+                                  </div>
+                                </div>
+                              ) : l.num === 9 && fallback9.type === 'activity' ? (
                                 <div className="rounded-lg bg-purple-50 border border-purple-200 p-2">
                                   <div className="text-[9px] font-bold uppercase text-purple-700">DHOI Activity</div>
                                   <div className="text-[10px] font-extrabold text-purple-950 leading-tight">{fallback9.title}</div>
                                 </div>
                               ) : (
-                                <span className="text-[10px] font-medium text-emerald-600/70">Free</span>
+                                <span className="text-[10px] font-semibold text-emerald-600">Free</span>
                               )}
                             </td>
                           );
@@ -1155,15 +1381,15 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
               <thead>
                 <tr className="bg-slate-900 text-white">
                   <th className="py-2.5 px-3 sticky left-0 bg-slate-900 z-10 min-w-[130px]">Class / Grade</th>
-                  <th className="py-2 px-2.5 text-center min-w-[115px] bg-teal-950">
+                  <th className="py-2 px-2.5 text-center min-w-[125px] bg-teal-950">
                     <div>Morning Prep</div>
                     <div className="text-[10px] font-normal text-teal-300">{getMorningPrepTime(masterDay)}</div>
                   </th>
                   {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00' }]
-                    .filter((l) => !(l.num === 9 && getSlot9FallbackForDay(masterDay).type === 'disabled'))
+                    .filter((l) => !(l.num === 9 && getSlot9MetaForDay(masterDay).type === 'disabled'))
                     .map((l) => (
                       <th key={l.num} className="py-2 px-2.5 text-center min-w-[130px]">
-                        <div>{l.num === 9 ? '15:20 Slot' : `L${l.num}`}</div>
+                        <div>{l.num === 9 ? 'Evening Prep / L9' : `L${l.num}`}</div>
                         <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
                       </th>
                     ))}
@@ -1171,17 +1397,33 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {visibleGrades.map((g) => {
-                  const fallback9 = getSlot9FallbackForDay(masterDay);
+                  const fallback9 = getSlot9MetaForDay(masterDay);
+                  const classMorn = timetableSlots.find(
+                    (s) => s.day === masterDay && s.lessonNumber === 0 && s.grade.toLowerCase() === g.name.toLowerCase()
+                  );
                   return (
                     <tr key={g.id} className="hover:bg-slate-50/70">
                       <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50 sticky left-0 z-10 border-r border-slate-200">
                         {g.name}
                       </td>
-                      <td className="py-2 px-2 border-l border-slate-100 align-top bg-teal-50/30">
-                        <div className="rounded-lg bg-teal-50 border border-teal-200 p-1.5 text-center">
-                          <div className="font-bold text-teal-900 text-[10px]">Morning Prep</div>
-                          <div className="text-[9px] text-teal-700">{getMorningPrepTime(masterDay)}</div>
-                        </div>
+                      <td className="py-2 px-2 border-l border-slate-100 align-top bg-teal-50/20">
+                        {classMorn ? (
+                          <div className="rounded-lg bg-teal-100 border border-teal-300 p-2">
+                            <div className="font-bold text-teal-950 text-[11px] leading-tight">
+                              Morning Prep · {classMorn.subjectName}
+                            </div>
+                            <div className="text-[10px] text-slate-700 mt-0.5">{classMorn.teacherName}</div>
+                            <button
+                              type="button"
+                              onClick={() => deleteTimetableSlot(classMorn.id)}
+                              className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <Trash2 className="w-2.5 h-2.5" /> Remove
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-emerald-600">Free</span>
+                        )}
                       </td>
                       {[...JUNIOR_LESSONS_BASE, { num: 9, time: '15:20 - 16:00' }]
                         .filter((l) => !(l.num === 9 && fallback9.type === 'disabled'))
@@ -1205,7 +1447,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
                                     <Trash2 className="w-2.5 h-2.5" /> Remove
                                   </button>
                                 </div>
-                              ) : l.num === 9 ? (
+                              ) : l.num === 9 && fallback9.type === 'activity' ? (
                                 <div className="rounded-lg bg-purple-50 border border-purple-200 p-2">
                                   <div className="text-[9px] font-bold uppercase text-purple-700">DHOI Activity</div>
                                   <div className="text-[10px] font-extrabold text-purple-950 leading-tight">{fallback9.title}</div>
@@ -1223,110 +1465,81 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
             </table>
           </div>
         ) : (
-          <div className="space-y-3">
-            {isStrictClassTeacher && !(slot9ScheduleMode === 'uniform' && slot9Type === 'disabled') && (
-              <form onSubmit={handleBookMyPeriod9} className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <div>
-                    <h3 className="text-xs font-extrabold text-slate-900">
-                      Book 15:20 – 16:00 (Period 9) Lesson / Prep Session
-                    </h3>
-                    <p className="text-[11px] text-slate-600">
-                      Booked sessions appear in the DHOI Master Timetable under your account as <strong>Prep · Learning Area</strong>.
-                    </p>
-                  </div>
-                </div>
-                {myP9Error && <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{myP9Error}</div>}
-                {myP9Success && <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold">{myP9Success}</div>}
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Day</label>
-                    <select value={myP9Day} onChange={(e) => setMyP9Day(e.target.value as DayOfWeek)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold">
-                      {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Grade / Class</label>
-                    <select value={myP9Grade} onChange={(e) => setMyP9Grade(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold">
-                      {grades.map((g) => <option key={g.id} value={g.name}>{g.name}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Learning Area</label>
-                    <select value={myP9Subject} onChange={(e) => setMyP9Subject(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold">
-                      {myP9Subjects.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
-                    </select>
-                  </div>
-                  <button type="submit" className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">
-                    + Book 15:20 Session
-                  </button>
-                </div>
-              </form>
-            )}
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-900 text-white">
-                    <th className="py-2 px-3">Day</th>
-                    <th className="py-2 px-2.5 text-center bg-teal-950">
-                      <div>Morning Prep</div>
-                      <div className="text-[10px] font-normal text-teal-300">Mon/Fri 07:00–07:40 · Tue–Thu 07:00–08:00</div>
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="py-2 px-3">Day</th>
+                  <th className="py-2 px-2.5 text-center bg-teal-950">
+                    <div>Morning Prep</div>
+                    <div className="text-[10px] font-normal text-teal-300">Mon/Fri 07:00–07:40 · Tue–Thu 07:00–08:00</div>
+                  </th>
+                  {activeLessons.map((l) => (
+                    <th key={l.num} className="py-2 px-2.5 text-center">
+                      <div>{l.num === 9 && isJunior ? 'Evening Prep / L9' : `L${l.num}`}</div>
+                      <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
                     </th>
-                    {activeLessons.map((l) => (
-                      <th key={l.num} className="py-2 px-2.5 text-center">
-                        <div>{l.num === 9 && isJunior ? '15:20 Slot' : `L${l.num}`}</div>
-                        <div className="text-[10px] font-normal text-slate-300">{l.time}</div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {DAYS.map((d) => {
-                    const fallback9 = getSlot9FallbackForDay(d);
-                    return (
-                      <tr key={d}>
-                        <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50">{d}</td>
-                        <td className="py-2 px-2 border-l border-slate-100 align-top min-w-[115px] bg-teal-50/30">
-                          <div className="rounded-lg bg-teal-50 border border-teal-200 p-2">
-                            <div className="font-bold text-teal-950 text-[11px]">Morning Prep</div>
-                            <div className="text-[10px] text-teal-700">{getMorningPrepTime(d)}</div>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {DAYS.map((d) => {
+                  const fallback9 = getSlot9MetaForDay(d);
+                  const classMorn = gradeSlots.find((s) => s.day === d && s.lessonNumber === 0);
+                  return (
+                    <tr key={d}>
+                      <td className="py-2.5 px-3 font-extrabold text-slate-900 bg-slate-50">{d}</td>
+                      <td className="py-2 px-2 border-l border-slate-100 align-top min-w-[115px] bg-teal-50/20">
+                        {classMorn ? (
+                          <div className="rounded-lg bg-teal-100 border border-teal-300 p-2">
+                            <div className="font-bold text-teal-950 text-[11px]">Morning Prep · {classMorn.subjectName}</div>
+                            <div className="text-[10px] text-slate-700">{classMorn.teacherName}</div>
+                            <button
+                              type="button"
+                              onClick={() => deleteTimetableSlot(classMorn.id)}
+                              className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <Trash2 className="w-2.5 h-2.5" /> Remove
+                            </button>
                           </div>
-                        </td>
-                        {activeLessons.map((l) => {
-                          const slot = gradeSlots.find((s) => s.day === d && s.lessonNumber === l.num);
-                          return (
-                            <td key={l.num} className="py-2 px-2 border-l border-slate-100 align-top min-w-[125px]">
-                              {slot ? (
-                                <div className={`rounded-lg border p-2 ${slot.lessonNumber === 9 ? 'bg-amber-50 border-amber-300' : 'bg-indigo-50 border-indigo-200'}`}>
-                                  <div className={`font-bold text-[11px] leading-tight ${slot.lessonNumber === 9 ? 'text-amber-950' : 'text-indigo-950'}`}>
-                                    {slot.lessonNumber === 9 ? `Prep · ${slot.subjectName}` : slot.subjectName}
-                                  </div>
-                                  <div className="text-[10px] text-slate-700 mt-0.5">{slot.teacherName}</div>
-                                  <button
-                                    type="button"
-                                    onClick={() => deleteTimetableSlot(slot.id)}
-                                    className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-2.5 h-2.5" /> Remove
-                                  </button>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-emerald-600">Free</span>
+                        )}
+                      </td>
+                      {activeLessons.map((l) => {
+                        const slot = gradeSlots.find((s) => s.day === d && s.lessonNumber === l.num);
+                        return (
+                          <td key={l.num} className="py-2 px-2 border-l border-slate-100 align-top min-w-[125px]">
+                            {slot ? (
+                              <div className={`rounded-lg border p-2 ${slot.lessonNumber === 9 ? 'bg-amber-50 border-amber-300' : 'bg-indigo-50 border-indigo-200'}`}>
+                                <div className={`font-bold text-[11px] leading-tight ${slot.lessonNumber === 9 ? 'text-amber-950' : 'text-indigo-950'}`}>
+                                  {slot.lessonNumber === 9 ? `Prep · ${slot.subjectName}` : slot.subjectName}
                                 </div>
-                              ) : l.num === 9 && isJunior && fallback9.type !== 'disabled' ? (
-                                <div className="rounded-lg bg-purple-50 border border-purple-200 p-2">
-                                  <div className="text-[9px] font-bold uppercase text-purple-700">DHOI Activity</div>
-                                  <div className="text-[10px] font-extrabold text-purple-950 leading-tight">{fallback9.title}</div>
-                                </div>
-                              ) : (
-                                <span className="text-[10px] text-slate-300">Free</span>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                                <div className="text-[10px] text-slate-700 mt-0.5">{slot.teacherName}</div>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteTimetableSlot(slot.id)}
+                                  className="mt-1 text-[10px] text-rose-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                >
+                                  <Trash2 className="w-2.5 h-2.5" /> Remove
+                                </button>
+                              </div>
+                            ) : l.num === 9 && isJunior && fallback9.type === 'activity' ? (
+                              <div className="rounded-lg bg-purple-50 border border-purple-200 p-2">
+                                <div className="text-[9px] font-bold uppercase text-purple-700">DHOI Activity</div>
+                                <div className="text-[10px] font-extrabold text-purple-950 leading-tight">{fallback9.title}</div>
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-slate-300">Free</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
