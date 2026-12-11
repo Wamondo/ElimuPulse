@@ -95,19 +95,7 @@ export default defineConfig(() => {
         },
       }),
     ],
-      build: {
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            { name: "firebase-vendor", test: /node_modules[\\/]firebase/ },
-            { name: "pdf-vendor", test: /node_modules[\\/](jspdf|pdfjs-dist|html2canvas)/ },
-            { name: "vendor", test: /node_modules/ }
-          ]
-        }
-      }
-    }
-  },
+      
     resolve: {
       alias: {
         '@': path.resolve('.'),
