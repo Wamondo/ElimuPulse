@@ -3789,20 +3789,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Quick Institutional Security Panel */}
-          <div className="bg-linear-to-br from-slate-900 to-indigo-950 rounded-xl p-5 text-white text-xs space-y-3 shadow-md">
-            <div className="flex items-center gap-2 text-indigo-300 font-semibold">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Zero-Knowledge RBAC Enforcement</span>
+          {(currentUser?.isOwner || isOwner) && (
+            <div className="bg-linear-to-br from-slate-900 to-indigo-950 rounded-xl p-5 text-white text-xs space-y-3 shadow-md">
+              <div className="flex items-center gap-2 text-indigo-300 font-semibold">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>Zero-Knowledge RBAC Enforcement</span>
+              </div>
+              <p className="text-slate-300 text-[11px] leading-relaxed">
+                Parents authenticate with phone and national ID to access only their specific learner's data. Teachers authenticate to access learners per registered subjects or grade representation.
+              </p>
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                <span>Cipher: AES-GCM-256</span>
+                <span>Key: PBKDF2 (100k)</span>
+              </div>
             </div>
-            <p className="text-slate-300 text-[11px] leading-relaxed">
-              Parents authenticate with phone and national ID to access only their specific learner's data. Teachers authenticate to access learners per registered subjects or grade representation.
-            </p>
-            <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-              <span>Cipher: AES-GCM-256</span>
-              <span>Key: PBKDF2 (100k)</span>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>
