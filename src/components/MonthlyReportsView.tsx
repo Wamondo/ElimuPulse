@@ -46,6 +46,12 @@ export const MonthlyReportsView: React.FC = () => {
   );
 
   const [activeReportTab, setActiveReportTab] = useState<'operations' | 'signatures'>('operations');
+  const isExamCouncilUser = Boolean(
+    !canViewFinance &&
+    ['exam_council', 'exam_officer', 'exams_officer'].includes(
+      String(currentUser?.adminDesignation || currentUser?.teacherType || '')
+    )
+  );
   const [selectedMonth, setSelectedMonth] = useState('2026-06'); // June 2026
   const [downloadSuccessNotice, setDownloadSuccessNotice] = useState<string | null>(null);
 
@@ -235,6 +241,83 @@ export const MonthlyReportsView: React.FC = () => {
   const handlePrint = () => {
     window.print();
   };
+
+  // Real Academic Cohort, Subject Ranking & 8-Tier Rubric Distribution Analytics
+  const academicCohortStats = React.useMemo(() => {
+    return grades.map((grade) => {
+      const gradeLearners = learners.filter((l) => l.grade === grade);
+      const learnerIds = new Set(gradeLearners.map((l) => l.id));
+      const gradeCards = scoreCards.filter((sc) => learnerIds.has(sc.learnerId));
+      const allScores = gradeCards.flatMap((sc) => sc.subjects || []);
+      const avgPct = allScores.length > 0
+        ? allScores.reduce((sum, s) => sum + (Number(s.score) || 0), 0) / allScores.length
+        : 0;
+      const comp = calculateCompetencyGrade(avgPct);
+      const masteryCount = gradeCards.filter((sc) => {
+        const sList = sc.subjects || [];
+        if (sList.length === 0) return false;
+        const mean = sList.reduce((a, b) => a + (Number(b.score) || 0), 0) / sList.length;
+        return mean >= 41; // ME2 and above
+      }).length;
+      const masteryRate = gradeCards.length > 0 ? Math.round((masteryCount / gradeCards.length) * 100) : 0;
+      return {
+        grade,
+        candidateCount: gradeLearners.length,
+        assessedCount: gradeCards.length,
+        avgPct,
+        rubricGrade: allScores.length > 0 ? comp.grade : 'N/A',
+        rubricPoints: allScores.length > 0 ? comp.points : 0,
+        masteryRate,
+      };
+    });
+  }, [grades, learners, scoreCards]);
+
+  const subjectRankingStats = React.useMemo(() => {
+    const map = new Map<string, { subject: string; total: number; count: number }>();
+    scoreCards.forEach((sc) => {
+      (sc.subjects || []).forEach((sub) => {
+        const name = sub.subjectName || sub.name || 'Learning Area';
+        const prev = map.get(name) || { subject: name, total: 0, count: 0 };
+        prev.total += Number(sub.score) || 0;
+        prev.count += 1;
+        map.set(name, prev);
+      });
+    });
+    return Array.from(map.values())
+      .map((item) => {
+        const mean = item.count > 0 ? item.total / item.count : 0;
+        const comp = calculateCompetencyGrade(mean);
+        return {
+          subject: item.subject,
+          entries: item.count,
+          meanPct: mean,
+          rubricGrade: comp.grade,
+          rubricPoints: comp.points,
+        };
+      })
+      .sort((a, b) => b.meanPct - a.meanPct);
+  }, [scoreCards]);
+
+  const rubricDistributionStats = React.useMemo(() => {
+    const counts: Record<string, number> = {
+      EE1: 0, EE2: 0, ME1: 0, ME2: 0, AE1: 0, AE2: 0, BE1: 0, BE2: 0,
+    };
+    let totalEntries = 0;
+    scoreCards.forEach((sc) => {
+      (sc.subjects || []).forEach((sub) => {
+        const g = sub.competencyGrade || calculateCompetencyGrade(Number(sub.score) || 0).grade;
+        if (counts[g] !== undefined) {
+          counts[g] += 1;
+          totalEntries += 1;
+        }
+      });
+    });
+    return COMPETENCY_SCALE.map((scale) => {
+      const count = counts[scale.grade] || 0;
+      const pct = totalEntries > 0 ? Math.round((count / totalEntries) * 100) : 0;
+      return { ...scale, count, pct, totalEntries };
+    });
+  }, [scoreCards]);
 
   return (
     <div className="space-y-6">
@@ -592,24 +675,134 @@ export const MonthlyReportsView: React.FC = () => {
           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900">
-                8-Level Competency Scale Standard
+                8-Tier CBC Competency Distribution &amp; Scale
               </h3>
               <span className="font-mono text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded border border-indigo-200">
-                CBC ALIGNED
+                {rubricDistributionStats[0]?.totalEntries || 0} ASSESSED ENTRIES
               </span>
             </div>
             <p className="text-slate-500">
-              Grading scale parameters enforced across all learner assessments
+              Live learner performance distribution across all 8 KICD/CBC competency tiers
             </p>
 
             <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-[11px]">
-              {COMPETENCY_SCALE.map((scale) => (
-                <div key={scale.grade} className="p-2 bg-slate-50 rounded border border-slate-200 flex items-center justify-between">
-                  <span className="font-bold text-slate-900">{scale.grade} ({scale.points} pts)</span>
-                  <span className="text-slate-500 text-[10px]">{scale.condition}</span>
+              {rubricDistributionStats.map((scale) => (
+                <div key={scale.grade} className="p-2 bg-slate-50 rounded border border-slate-200 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900">{scale.grade} ({scale.points} pts)</span>
+                    <span className="font-bold text-indigo-700">{scale.count} ({scale.pct}%)</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div className="h-full bg-indigo-600 rounded-full" style={{ width: `${scale.pct}%` }} />
+                  </div>
+                  <span className="text-slate-500 text-[10px] block">{scale.condition}</span>
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Grade Cohort Mean & Mastery Analysis */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs lg:col-span-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Grade-by-Grade Cohort Academic Analysis
+                </h3>
+                <p className="text-slate-500">
+                  Mean percentage, 8-point CBC rubric index, and ME2+ mastery rate per grade cohort
+                </p>
+              </div>
+              <span className="font-mono text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200 font-bold">
+                EXAMINATIONS COUNCIL ANALYTICS
+              </span>
+            </div>
+
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="py-2 px-3">Grade Cohort</th>
+                    <th className="py-2 px-3">Candidates</th>
+                    <th className="py-2 px-3">Assessed</th>
+                    <th className="py-2 px-3">Mean Score</th>
+                    <th className="py-2 px-3">Rubric Index</th>
+                    <th className="py-2 px-3">Mastery (ME2+)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {academicCohortStats.map((row) => (
+                    <tr key={row.grade} className="hover:bg-slate-50">
+                      <td className="py-2 px-3 font-bold text-slate-900">{row.grade}</td>
+                      <td className="py-2 px-3 font-mono">{row.candidateCount}</td>
+                      <td className="py-2 px-3 font-mono">{row.assessedCount}</td>
+                      <td className="py-2 px-3 font-mono font-bold text-indigo-700">
+                        {row.assessedCount > 0 ? `${row.avgPct.toFixed(1)}%` : '—'}
+                      </td>
+                      <td className="py-2 px-3">
+                        <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200">
+                          {row.rubricGrade}{row.assessedCount > 0 ? ` (${row.rubricPoints}/8)` : ''}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 font-mono font-semibold text-emerald-700">
+                        {row.assessedCount > 0 ? `${row.masteryRate}%` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Learning Area / Subject Performance Ranking */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs lg:col-span-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  CBC Learning Area Performance Ranking
+                </h3>
+                <p className="text-slate-500">
+                  Subjects ordered from highest to lowest institutional mean mark
+                </p>
+              </div>
+              <span className="font-mono text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
+                {subjectRankingStats.length} ASSESSED LEARNING AREAS
+              </span>
+            </div>
+
+            {subjectRankingStats.length === 0 ? (
+              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                No subject assessment entries recorded for this period yet. Once teachers submit scores in Broadsheets &amp; Scores, subject rankings appear here automatically.
+              </p>
+            ) : (
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-800 text-white">
+                      <th className="py-2 px-3">Rank</th>
+                      <th className="py-2 px-3">CBC Learning Area</th>
+                      <th className="py-2 px-3">Entries</th>
+                      <th className="py-2 px-3">Mean Mark</th>
+                      <th className="py-2 px-3">Mean CBC Rating</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {subjectRankingStats.map((sub, idx) => (
+                      <tr key={sub.subject} className="hover:bg-slate-50">
+                        <td className="py-2 px-3 font-mono font-bold text-slate-500">#{idx + 1}</td>
+                        <td className="py-2 px-3 font-bold text-slate-900">{sub.subject}</td>
+                        <td className="py-2 px-3 font-mono">{sub.entries}</td>
+                        <td className="py-2 px-3 font-mono font-bold text-indigo-700">{sub.meanPct.toFixed(1)}%</td>
+                        <td className="py-2 px-3">
+                          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            {sub.rubricGrade} ({sub.rubricPoints}/8 pts)
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
 
@@ -636,36 +829,58 @@ export const MonthlyReportsView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-slate-700">
-            {/* Bursar Sign-off */}
-            <div className="p-4 bg-slate-50/60 rounded-lg border border-slate-200">
-              <p className="text-[10px] uppercase font-bold text-slate-500 mb-1">
-                Prepared &amp; Reconciled By:
-              </p>
-              <div className="h-16 flex items-center justify-start py-1">
-                {bursarSig?.signatureDataUrl ? (
-                  <img
-                    src={bursarSig.signatureDataUrl}
-                    alt="Bursar Signature"
-                    className="max-h-14 max-w-full object-contain filter drop-shadow-2xs"
-                  />
-                ) : (
-                  <div className="w-full border-b border-slate-300 pt-10" />
-                )}
-              </div>
-              <div className="border-t border-slate-300 pt-1.5 mt-1">
-                <p className="font-bold text-slate-900">
-                  {bursarSig?.signatoryName || 'Sarah Kimani, CPA'}
+            {/* First Sign-off: Bursar on Finance Reports, Examinations Council Officer on Academic Reports */}
+            {canViewFinance ? (
+              <div className="p-4 bg-slate-50/60 rounded-lg border border-slate-200">
+                <p className="text-[10px] uppercase font-bold text-slate-500 mb-1">
+                  Prepared &amp; Reconciled By:
                 </p>
-                <p className="text-[11px] text-slate-500">
-                  {bursarSig?.roleTitle || 'Chief Bursar & Treasury Controller'}
-                </p>
-                {bursarSig && (
-                  <p className="text-[9px] font-mono text-emerald-700 mt-0.5">
-                    Auth: {bursarSig.verificationCode}
+                <div className="h-16 flex items-center justify-start py-1">
+                  {bursarSig?.signatureDataUrl ? (
+                    <img
+                      src={bursarSig.signatureDataUrl}
+                      alt="Bursar Signature"
+                      className="max-h-14 max-w-full object-contain filter drop-shadow-2xs"
+                    />
+                  ) : (
+                    <div className="w-full border-b border-slate-300 pt-10" />
+                  )}
+                </div>
+                <div className="border-t border-slate-300 pt-1.5 mt-1">
+                  <p className="font-bold text-slate-900">
+                    {bursarSig?.signatoryName || 'Sarah Kimani, CPA'}
                   </p>
-                )}
+                  <p className="text-[11px] text-slate-500">
+                    {bursarSig?.roleTitle || 'Chief Bursar & Treasury Controller'}
+                  </p>
+                  {bursarSig && (
+                    <p className="text-[9px] font-mono text-emerald-700 mt-0.5">
+                      Auth: {bursarSig.verificationCode}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="p-4 bg-slate-50/60 rounded-lg border border-slate-200">
+                <p className="text-[10px] uppercase font-bold text-slate-500 mb-1">
+                  Compiled &amp; Verified By (Examinations Council):
+                </p>
+                <div className="h-16 flex items-center justify-start py-1">
+                  <div className="w-full border-b border-slate-300 pt-10" />
+                </div>
+                <div className="border-t border-slate-300 pt-1.5 mt-1">
+                  <p className="font-bold text-slate-900">
+                    {isExamCouncilUser ? (currentUser?.name || 'Examinations Council Officer') : 'Examinations Council Secretariat'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Chair &amp; Records Officer · School Examinations Council
+                  </p>
+                  <p className="text-[9px] font-mono text-indigo-700 mt-0.5">
+                    Auth: EXAM-COUNCIL-2026
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Principal / HOI Sign-off */}
             <div className="p-4 bg-slate-50/60 rounded-lg border border-slate-200">
