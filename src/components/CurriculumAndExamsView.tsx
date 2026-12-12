@@ -27,7 +27,13 @@ export const CurriculumAndExamsView: React.FC = () => {
     markEditLogs,
   } = useApp();
 
-  const [subTab, setSubTab] = useState<'strands' | 'schemes' | 'exams' | 'audit'>('strands');
+  const activeDesigInitial = currentUser?.isOwner
+    ? (currentUser?.ownerDesignation || 'hoi')
+    : (currentUser?.adminDesignation || currentUser?.teacherType || currentUser?.role || '');
+  const isExamCouncilInitial = ['exam_council', 'exam_officer', 'exams_officer'].includes(String(activeDesigInitial));
+  const [subTab, setSubTab] = useState<'strands' | 'schemes' | 'exams' | 'audit'>(
+    isExamCouncilInitial ? 'exams' : 'strands'
+  );
   const activeDesig = currentUser?.isOwner
     ? (currentUser?.ownerDesignation || 'hoi')
     : (currentUser?.adminDesignation || currentUser?.teacherType || currentUser?.role || '');
@@ -42,7 +48,7 @@ export const CurriculumAndExamsView: React.FC = () => {
     String(activeDesig) === 'hoi'
   );
   const isExamOfficer = Boolean(
-    ['exam_officer', 'exams_officer'].includes(String(activeDesig))
+    ['exam_council', 'exam_officer', 'exams_officer'].includes(String(activeDesig))
   );
   const canApproveExamTimetable = Boolean(
     currentUser?.isOwner ||
@@ -226,10 +232,14 @@ export const CurriculumAndExamsView: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h1 className="text-xl font-extrabold text-slate-900">
-              Curriculum Strands, KICD Schemes &amp; Assessment Centre
+              {isExamOfficer
+                ? 'Exam Timetable, Invigilator Roster & Mark-Edit Audit'
+                : 'Curriculum Strands, KICD Schemes & Assessment Centre'}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Strand-by-strand CBE formative tracking, Schemes &amp; Records of Work coverage, Exam Invigilation Roster, and Mark-Edit Audit Trail.
+              {isExamOfficer
+                ? 'Schedule exam papers, manage invigilator rosters, and inspect official mark-edit audit logs.'
+                : 'Strand-by-strand CBE formative tracking, Schemes & Records of Work coverage, Exam Invigilation Roster, and Mark-Edit Audit Trail.'}
             </p>
           </div>
           <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 self-start">
@@ -238,14 +248,17 @@ export const CurriculumAndExamsView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-2 pt-4">
-          {[
-            { id: 'strands', label: '1. Strand Formative Tracker', icon: BookOpen },
-            { id: 'schemes', label: '2. KICD Schemes & Record of Work', icon: FileCheck2 },
-            { id: 'exams', label: '3. Exam Timetable & Invigilators', icon: CalendarClock },
-            ...(isExamOfficer
-              ? [{ id: 'audit', label: `4. Mark-Edit Audit Trail (${markEditLogs.length})`, icon: History }]
-              : []),
-          ].map((tab) => {
+          {(isExamOfficer
+            ? [
+                { id: 'exams', label: '1. Exam Timetable & Invigilator Roster', icon: CalendarClock },
+                { id: 'audit', label: `2. Mark-Edit Audit Trail (${markEditLogs.length})`, icon: History },
+              ]
+            : [
+                { id: 'strands', label: '1. Strand Formative Tracker', icon: BookOpen },
+                { id: 'schemes', label: '2. KICD Schemes & Record of Work', icon: FileCheck2 },
+                { id: 'exams', label: '3. Exam Timetable & Invigilators', icon: CalendarClock },
+              ]
+          ).map((tab) => {
             const Icon = tab.icon;
             const active = subTab === tab.id;
             return (

@@ -107,6 +107,14 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
   }, [currentUser, teachers]);
 
   // Exclusively School Secretary / Registry Clerk (and App Owner) can enroll, bulk onboard, edit, and delete learners
+  const canViewFeeBalances = Boolean(
+    isOwner ||
+      currentUser?.role === 'bursar' ||
+      ['hoi', 'deputy_hoi', 'bursar', 'registry_clerk', 'owner'].includes(
+        String(currentUser?.ownerDesignation || currentUser?.adminDesignation || '')
+      )
+  );
+
   const canManageLearnerRecords = Boolean(isOwner || currentUser?.isOwner || isRegistryClerk);
 
   const handleLearnerDeleteClick = async (learner: LearnerRecord) => {
@@ -653,12 +661,19 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
 
               {/* Bottom Metrics: Fee Balance & Academic Standing */}
               <div className="p-4 bg-white flex items-center justify-between text-xs">
-                <div>
-                  <span className="text-[10px] text-slate-400 uppercase font-medium">Term 2 Fee Due</span>
-                  <p className="font-mono font-bold text-slate-900 tabular-nums">
-                    ${fee ? fee.balance.toLocaleString() : '0'}
-                  </p>
-                </div>
+                {canViewFeeBalances ? (
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-medium">Term 2 Fee Due</span>
+                    <p className="font-mono font-bold text-slate-900 tabular-nums">
+                      Ksh {fee ? fee.balance.toLocaleString() : '0'}
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-medium">Candidate Status</span>
+                    <p className="font-mono font-bold text-emerald-700">Eligible</p>
+                  </div>
+                )}
 
                 <div className="text-right">
                   <span className="text-[10px] text-slate-400 uppercase font-medium">Attendance</span>
