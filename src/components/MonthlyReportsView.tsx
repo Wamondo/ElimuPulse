@@ -35,7 +35,15 @@ export const MonthlyReportsView: React.FC = () => {
     attendance,
     schoolProfile,
     grades: configuredGrades,
+    currentUser,
   } = useApp();
+
+  const canViewFinance = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === "bursar" ||
+    (currentUser?.ownerDesignation || currentUser?.adminDesignation) === "hoi" ||
+    (currentUser?.ownerDesignation || currentUser?.adminDesignation) === "bursar"
+  );
 
   const [activeReportTab, setActiveReportTab] = useState<'operations' | 'signatures'>('operations');
   const [selectedMonth, setSelectedMonth] = useState('2026-06'); // June 2026
@@ -129,13 +137,17 @@ export const MonthlyReportsView: React.FC = () => {
       'Contact Telephone',
       'Email Address',
       'Residential Address',
-      'Billing Term',
-      'Tuition Fee (Ksh)',
-      'Levies & Activity Fees (Ksh)',
-      'Total Invoiced (Ksh)',
-      'Fees Paid (Ksh)',
-      'Outstanding Balance (Ksh)',
-      'Fee Payment Status',
+      ...(canViewFinance
+        ? [
+            'Billing Term',
+            'Tuition Fee (Ksh)',
+            'Levies & Activity Fees (Ksh)',
+            'Total Invoiced (Ksh)',
+            'Fees Paid (Ksh)',
+            'Outstanding Balance (Ksh)',
+            'Fee Payment Status',
+          ]
+        : []),
       'Academic Mean Mark (%)',
       'Competency Grade (EE1-BE2)',
       'Competency Points (/8)',
@@ -177,13 +189,17 @@ export const MonthlyReportsView: React.FC = () => {
         `"${parent?.phone || 'N/A'}"`,
         `"${parent?.email || 'N/A'}"`,
         `"${(parent?.homeAddress || 'N/A').replace(/"/g, '""')}"`,
-        `"${fee?.term || 'Term 2 - 2026'}"`,
-        fee ? fee.tuitionFee : 1200,
-        fee ? fee.sportsAndActivityFee + fee.learningMaterialsFee : 250,
-        fee ? fee.totalDue : 1450,
-        fee ? fee.amountPaid : 0,
-        fee ? fee.balance : 1450,
-        `"${fee?.status || 'pending'}"`,
+        ...(canViewFinance
+          ? [
+              `"${fee?.term || 'Term 2 - 2026'}"`,
+              fee ? fee.tuitionFee : 1200,
+              fee ? fee.sportsAndActivityFee + fee.learningMaterialsFee : 250,
+              fee ? fee.totalDue : 1450,
+              fee ? fee.amountPaid : 0,
+              fee ? fee.balance : 1450,
+              `"${fee?.status || 'pending'}"`,
+            ]
+          : []),
         meanScore.toFixed(1),
         `"${compGradeInfo.grade}"`,
         compPoints.toFixed(2),
@@ -204,7 +220,7 @@ export const MonthlyReportsView: React.FC = () => {
     link.setAttribute('href', url);
     link.setAttribute(
       'download',
-      `Academia_Student_Financial_and_Performance_Analysis_${selectedMonth}.csv`
+      `Academia_Student_${canViewFinance ? 'Financial_and_' : ''}Performance_Analysis_${selectedMonth}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -232,12 +248,14 @@ export const MonthlyReportsView: React.FC = () => {
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
             {activeReportTab === 'operations'
-              ? 'Monthly School Operations & Financial Report'
+              ? (canViewFinance ? 'Monthly School Operations & Financial Report' : 'Monthly Academic & Assessment Performance Report')
               : 'Official Executive Digital Signatures & Seal Manager'}
           </h1>
           <p className="text-xs text-slate-600 mt-0.5">
             {activeReportTab === 'operations'
-              ? 'Holistic summary of tuition collections, debtor aging, academic competency performance, and student attendance logs.'
+              ? (canViewFinance
+                  ? 'Holistic summary of tuition collections, debtor aging, academic competency performance, and student attendance logs.'
+                  : 'Comprehensive summary of school mean marks, 8-tier CBC competency distributions (EE1–BE2), and cohort attendance logs.')
               : 'Upload, sign or select authenticated digital signatures and school seals to automatically watermark and ratify official reports.'}
           </p>
         </div>
@@ -295,7 +313,7 @@ export const MonthlyReportsView: React.FC = () => {
           }`}
         >
           <FileSpreadsheet className="w-4 h-4" />
-          <span>School Operations &amp; Financial Audit</span>
+          <span>{canViewFinance ? 'School Operations & Financial Audit' : 'Academic & Operations Audit'}</span>
         </button>
 
         <button
@@ -340,14 +358,14 @@ export const MonthlyReportsView: React.FC = () => {
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
             <h3 className="font-bold text-sm text-slate-100">
-              Administrator Data Export: Financial & Academic Performance
+              {canViewFinance ? 'Administrator Data Export: Financial & Academic Performance' : 'Academic & Assessment Data Export'}
             </h3>
             <span className="font-mono text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded">
               EXCEL / SHEETS READY
             </span>
           </div>
           <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-            Exports verified student and parent PII, fee invoicing, payment receipts, outstanding balances, attendance rates, and 8-tier competency ratings (EE1–BE2) with points (/8) for offline administrative analysis.
+            {canViewFinance ? 'Exports verified student and parent PII, fee invoicing, payment receipts, outstanding balances, attendance rates, and 8-tier competency ratings (EE1–BE2) with points (/8) for offline administrative analysis.' : 'Exports verified cohort assessment averages, 8-tier CBC competency ratings (EE1–BE2) with points (/8), class ranks, and attendance rates for offline academic analysis.'}
           </p>
         </div>
 
@@ -418,31 +436,35 @@ export const MonthlyReportsView: React.FC = () => {
           </div>
         </div>
 
-        {/* 4 Core Pillars KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* 1. Month Inflow */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200">
-            <span className="text-xs text-slate-500 block mb-1">
-              Collected in Month
-            </span>
-            <div className="text-2xl font-bold font-mono text-emerald-700 tabular-nums">
-              Ksh {monthCollectedAmount.toLocaleString()}
-            </div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              {monthPayments.length} transactions processed
-            </p>
-          </div>
+        {/* Core Pillars KPI Cards */}
+        <div className={`grid grid-cols-1 ${canViewFinance ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2"} gap-4`}>
+          {canViewFinance && (
+            <>
+              {/* 1. Month Inflow */}
+              <div className="bg-white p-5 rounded-xl border border-slate-200">
+                <span className="text-xs text-slate-500 block mb-1">
+                  Collected in Month
+                </span>
+                <div className="text-2xl font-bold font-mono text-emerald-700 tabular-nums">
+                  Ksh {monthCollectedAmount.toLocaleString()}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {monthPayments.length} transactions processed
+                </p>
+              </div>
 
-          {/* 2. Total Cumulative Invoiced */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200">
-            <span className="text-xs text-slate-500 block mb-1">Total Term Invoiced</span>
-            <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">
-              Ksh {totalInvoiced.toLocaleString()}
-            </div>
-            <p className="text-[11px] text-emerald-600 font-medium mt-1">
-              {collectionRate.toFixed(1)}% Collected to Date
-            </p>
-          </div>
+              {/* 2. Total Cumulative Invoiced */}
+              <div className="bg-white p-5 rounded-xl border border-slate-200">
+                <span className="text-xs text-slate-500 block mb-1">Total Term Invoiced</span>
+                <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">
+                  Ksh {totalInvoiced.toLocaleString()}
+                </div>
+                <p className="text-[11px] text-emerald-600 font-medium mt-1">
+                  {collectionRate.toFixed(1)}% Collected to Date
+                </p>
+              </div>
+            </>
+          )}
 
           {/* 3. Academic School Competency Mean */}
           <div className="bg-white p-5 rounded-xl border border-slate-200">
@@ -470,7 +492,8 @@ export const MonthlyReportsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Grade Level Financial Breakdown Table */}
+        {/* Grade Level Financial Breakdown Table (Bursar, HOI & Owner Only) */}
+        {canViewFinance && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
@@ -539,8 +562,11 @@ export const MonthlyReportsView: React.FC = () => {
           </div>
         </div>
 
+        )}
+
         {/* Debtor Aging & 8-Level Competency Rubric Distribution */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className={`grid grid-cols-1 ${canViewFinance ? "md:grid-cols-2" : ""} gap-6`}>
+          {canViewFinance && (
           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs">
             <h3 className="text-sm font-bold text-slate-900">Tuition Debt Aging Schedule</h3>
             <p className="text-slate-500">Aging analysis of unpaid tuition across billing milestones</p>
@@ -560,6 +586,8 @@ export const MonthlyReportsView: React.FC = () => {
               </div>
             </div>
           </div>
+
+          )}
 
           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs">
             <div className="flex items-center justify-between">
