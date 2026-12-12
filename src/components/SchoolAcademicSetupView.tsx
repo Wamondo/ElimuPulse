@@ -1027,8 +1027,8 @@ export const SchoolAcademicSetupView: React.FC = () => {
             </div>
           </div>
 
-          {/* School Lock Status Live Banner */}
-          {schoolProfile.isLocked ? (
+          {/* School Lock Status Live Banner (HOI & Owner Only) */}
+          {isHoiOrOwner && (schoolProfile.isLocked ? (
             <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-start justify-between gap-3 text-rose-900 text-xs">
               <div className="flex items-start gap-2.5">
                 <Lock className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
@@ -1073,10 +1073,11 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 Lock School
               </button>
             </div>
-          )}
+          ))}
 
 
-          {/* HOI Academic Calendar & Term Governance Control */}
+          {/* HOI Academic Calendar & Term Governance Control (HOI & Owner Only) */}
+          {isHoiOrOwner && (
           <div className="bg-white rounded-xl border-2 border-indigo-200 p-6 space-y-5 shadow-xs">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
@@ -1392,20 +1393,28 @@ export const SchoolAcademicSetupView: React.FC = () => {
             )}
           </div>
 
-          <form onSubmit={handleSaveSchool} className="bg-white rounded-xl border border-slate-200 p-6 space-y-6 text-xs">
+          )}
+
+          <form onSubmit={(e) => { if (!isHoiOrOwner) { e.preventDefault(); return; } handleSaveSchool(e); }} className="bg-white rounded-xl border border-slate-200 p-6 space-y-6 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Institution Identity & Registration Particulars</h2>
                 <p className="text-xs text-slate-500">Official Ministry of Education details shown on all PDF receipts and competency scorecards for {schoolProfile.name}.</p>
               </div>
-              <button
-                type="submit"
-                disabled={isSavingSchool}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
-              >
-                <Save className="w-4 h-4" />
-                <span>{isSavingSchool ? 'Saving...' : 'Save School Profile'}</span>
-              </button>
+              {isHoiOrOwner ? (
+                <button
+                  type="submit"
+                  disabled={isSavingSchool}
+                  className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isSavingSchool ? 'Saving...' : 'Save School Profile'}</span>
+                </button>
+              ) : (
+                <span className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 font-semibold text-[11px]">
+                  Read-Only Registry View (HOI Edit Only)
+                </span>
+              )}
             </div>
 
           {/* Official Institutional & Examination Seals Showcase */}
