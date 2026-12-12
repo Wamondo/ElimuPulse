@@ -3789,7 +3789,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {(currentUser?.isOwner || isOwner) && (
+          {Boolean(currentUser?.isOwner) && (
             <div className="bg-linear-to-br from-slate-900 to-indigo-950 rounded-xl p-5 text-white text-xs space-y-3 shadow-md">
               <div className="flex items-center gap-2 text-indigo-300 font-semibold">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
