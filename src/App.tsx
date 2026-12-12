@@ -364,6 +364,9 @@ const MainLayout: React.FC = () => {
                         { id: 'scorecards', label: 'Class Broadsheet & Scores', desc: 'Compile class broadsheets, subject scores & holistic remarks', icon: FileSpreadsheet, color: 'violet' },
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand rubrics, KICD schemes of work & exam schedules', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Class Timetable', desc: 'View weekly class timetable & lesson bell schedule', icon: CalendarCheck, color: 'teal' },
+                        { id: 'counseling', label: 'Guidance, Counseling & Discipline', desc: 'Record learner behavior, welfare, career guidance & parent counseling logs', icon: ShieldCheck, color: 'rose' },
+                        { id: 'reminders', label: 'Class Parent Notices & Alerts', desc: 'Send SMS & WhatsApp notices for class meetings, remedial sessions & exams', icon: Bell, color: 'sky' },
+                        { id: 'reports', label: 'Class Academic Analysis', desc: 'Review class mean scores, CBC rubric distribution & attendance summary', icon: BarChart3, color: 'slate' },
                         { id: 'fees', label: 'Class Fees Standing', desc: 'View learner fee balances & payment clearance (read-only)', icon: Wallet, color: 'amber' },
                       ]
                     : [
