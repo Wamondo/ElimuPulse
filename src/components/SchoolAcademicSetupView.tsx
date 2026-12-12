@@ -1416,6 +1416,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 </span>
               )}
             </div>
+            <fieldset disabled={!isHoiOrOwner} className="space-y-6 disabled:opacity-95">
 
           {/* Official Institutional & Examination Seals Showcase */}
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -1686,6 +1687,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
               </div>
             </div>
           </div>
+            </fieldset>
         </form>
       </div>
       )}
