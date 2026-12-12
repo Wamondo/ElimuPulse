@@ -65,6 +65,10 @@ export const CounselingLogView: React.FC = () => {
     activeDesignation === 'deputy_hoi' ||
     currentUser?.teacherType === 'deputy_hoi';
 
+  const isRegistryClerk =
+    activeDesignation === 'registry_clerk' ||
+    /registry|secretary/.test(deptAndRoleText);
+
   const isHoi =
     activeDesignation === 'hoi' ||
     Boolean(currentUser?.isOwner);
@@ -73,6 +77,7 @@ export const CounselingLogView: React.FC = () => {
     Boolean(currentUser?.isOwner) ||
     activeDesignation === 'hoi' ||
     isDeputyHoi ||
+    isRegistryClerk ||
     activeDesignation === 'guidance_counseling' ||
     currentUser?.teacherType === 'guidance_counseling';
 
@@ -158,6 +163,9 @@ export const CounselingLogView: React.FC = () => {
 
   const visibleCases = useMemo(() => {
     return cases.filter((c) => {
+      if (isRegistryClerk && !currentUser?.isOwner && activeDesignation !== 'hoi') {
+        if (c.category !== 'Attendance & Home Follow-up') return false;
+      }
       if (isDeputyHoi && !currentUser?.isOwner && activeDesignation !== 'hoi') {
         const allowedForDeputy =
           c.sensitivityLevel === 'Routed to Deputy HOI' || Boolean(c.escalatedByDeputy);
@@ -185,8 +193,8 @@ export const CounselingLogView: React.FC = () => {
     setFormState({
       learnerId: scopedLearners[0]?.id || '',
       sessionDate: new Date().toISOString().slice(0, 10),
-      category: 'Psychosocial Welfare',
-      sensitivityLevel: 'Standard Confidential',
+      category: isRegistryClerk ? 'Attendance & Home Follow-up' : 'Psychosocial Welfare',
+      sensitivityLevel: isRegistryClerk ? 'Routed to Deputy HOI' : 'Standard Confidential',
       cbePathwayRecommendation: 'Undecided / Lower Grade',
       presentingIssue: '',
       interventionPlan: '',
@@ -308,16 +316,43 @@ export const CounselingLogView: React.FC = () => {
     );
   };
 
-  const handleEscalateToHoi = async (rec: CounselingCaseRecord) => {
-    const escalator = `${currentUser?.name || 'Officer'} (${isDeputyHoi ? 'Deputy HOI' : 'G&C Officer'})`;
+  const handleRecordDeputyAction = async (rec: CounselingCaseRecord) => {
+    const note = window.prompt(
+      `Enter Deputy HOI handling / parent summons / disciplinary action note for ${rec.learnerName} (${rec.learnerGrade}):`,
+      rec.deputyActionNote || ""
+    );
+    if (note === null || !note.trim()) return;
+    const deputyName = `${currentUser?.name || "Deputy HOI"} (Deputy HOI)`;
     await update(ref(rtdb, `schools/${schoolId}/counselingCases/${rec.id}`), {
-      sensitivityLevel: 'High Sensitivity (HOI Escalated)',
-      escalatedByDeputy: isDeputyHoi ? true : Boolean(rec.escalatedByDeputy),
-      deputyActionNote: isDeputyHoi ? `Escalated to HOI by ${escalator}` : rec.deputyActionNote || '',
+      deputyActionNote: `[${deputyName}] ${note.trim()}`,
+      status: rec.status === "Resolved / Closed" ? "Resolved / Closed" : "Follow-up Scheduled",
       updatedAt: new Date().toISOString(),
     });
     addAuditLog(
-      'Escalated Welfare / Safeguarding Case to HOI',
+      "Recorded Deputy HOI Case Handling Note",
+      `${deputyName} logged action on case for ${rec.learnerName} (${rec.learnerGrade})`,
+      true
+    );
+  };
+
+  const handleEscalateToHoi = async (rec: CounselingCaseRecord) => {
+    const reason = window.prompt(
+      `State why this case for ${rec.learnerName} (${rec.learnerGrade}) is beyond Deputy HOI scope and requires HOI intervention:`,
+      rec.deputyActionNote || ""
+    );
+    if (reason === null) return;
+    const escalator = `${currentUser?.name || 'Officer'} (${isDeputyHoi ? 'Deputy HOI' : 'G&C Officer'})`;
+    const noteText = reason.trim()
+      ? `Escalated to HOI by ${escalator}: ${reason.trim()}`
+      : `Escalated to HOI by ${escalator} (requires Head of Institution intervention)`;
+    await update(ref(rtdb, `schools/${schoolId}/counselingCases/${rec.id}`), {
+      sensitivityLevel: 'High Sensitivity (HOI Escalated)',
+      escalatedByDeputy: isDeputyHoi ? true : Boolean(rec.escalatedByDeputy),
+      deputyActionNote: noteText,
+      updatedAt: new Date().toISOString(),
+    });
+    addAuditLog(
+      'Escalated Welfare / Absenteeism Case to HOI',
       `${escalator} escalated case for ${rec.learnerName} (${rec.learnerGrade}) to HOI`,
       true
     );
@@ -532,6 +567,36 @@ export const CounselingLogView: React.FC = () => {
                   </div>
                 )}
               </div>
+              {isDeputyHoi && !isHoi && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleRecordDeputyAction(rec)}
+                    className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    {rec.deputyActionNote ? "Update Deputy Action Note" : "Record Deputy Action"}
+                  </button>
+                  {rec.status !== "Resolved / Closed" && (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkSolved(rec)}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      Mark Resolved (Deputy HOI)
+                    </button>
+                  )}
+                  {rec.status !== "Resolved / Closed" && rec.sensitivityLevel !== "High Sensitivity (HOI Escalated)" && (
+                    <button
+                      type="button"
+                      onClick={() => handleEscalateToHoi(rec)}
+                      className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      Beyond Scope → Forward to HOI
+                    </button>
+                  )}
+                </div>
+              )}
+
               {isHoi && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button

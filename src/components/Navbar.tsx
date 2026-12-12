@@ -203,6 +203,15 @@ export const Navbar: React.FC<NavbarProps> = ({
       ];
     }
     if (currentUser?.role === 'teacher') {
+      if (currentUser?.adminDesignation === 'registry_clerk' || currentUser?.ownerDesignation === 'registry_clerk' || (currentUser?.department || '').toLowerCase().includes('registry') || (currentUser?.department || '').toLowerCase().includes('secretary')) {
+        return [
+          { id: 'dashboard', label: 'Dashboard' },
+          { id: 'learners', label: 'Learners & Parents' },
+          { id: 'attendance', label: 'Attendance' },
+          { id: 'counseling', label: 'Absentee Case Log' },
+          { id: 'school', label: 'School Setup' },
+        ];
+      }
       if (currentUser?.teacherType === 'guidance_counseling' || currentUser?.adminDesignation === 'guidance_counseling') {
         return [
           { id: 'dashboard', label: 'Welfare & Career Dashboard' },

@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { ref, push, set } from 'firebase/database';
+import { rtdb } from '../services/firebase';
 import {
   Calendar,
   Check,
@@ -60,6 +62,98 @@ export const AttendanceRegisterView: React.FC<AttendanceRegisterViewProps> = ({
     schoolProfile,
     grades: configuredGrades,
   } = useApp();
+
+  const { addAuditLog } = useApp();
+  const isRegistryOrAdminOrOwner = useMemo(() => {
+    if (!currentUser) return false;
+    const roleText = `${currentUser.adminDesignation || ""} ${currentUser.ownerDesignation || ""} ${currentUser.department || ""} ${currentUser.teacherType || ""}`.toLowerCase();
+    return Boolean(
+      currentUser.isOwner ||
+      currentUser.role === "admin" ||
+      /registry|secretary/.test(roleText)
+    );
+  }, [currentUser]);
+
+  const chronicAbsenteesAllGrades = useMemo(() => {
+    return learners
+      .map((l) => {
+        const recs = attendance.filter((a) => a.learnerId === l.id);
+        const absentRecs = recs.filter((a) => a.status === "absent");
+        const recentDates = Array.from(new Set(absentRecs.map((a) => a.date))).sort().slice(-5);
+        return {
+          learner: l,
+          absentSessions: absentRecs.length,
+          totalRecorded: recs.length,
+          recentDates,
+        };
+      })
+      .filter((item) => item.absentSessions >= 4)
+      .sort((a, b) => b.absentSessions - a.absentSessions);
+  }, [learners, attendance]);
+
+  const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
+  const [forwardLearnerId, setForwardLearnerId] = useState("");
+  const [forwardMissedCount, setForwardMissedCount] = useState("4");
+  const [forwardSummary, setForwardSummary] = useState("");
+  const [forwardRegistryAction, setForwardRegistryAction] = useState("");
+  const [isSubmittingForward, setIsSubmittingForward] = useState(false);
+
+  const openForwardModalForLearner = (learnerId?: string, missedSessions?: number, recentDates?: string[]) => {
+    const targetId = learnerId || chronicAbsenteesAllGrades[0]?.learner.id || learners[0]?.id || "";
+    const targetLearner = learners.find((l) => l.id === targetId);
+    const parent = parents.find((p) => p.id === targetLearner?.parentId);
+    const sessions = missedSessions ?? (chronicAbsenteesAllGrades.find((c) => c.learner.id === targetId)?.absentSessions || 4);
+    const datesStr = recentDates && recentDates.length > 0 ? ` (Recent absent dates: ${recentDates.join(", ")})` : "";
+    setForwardLearnerId(targetId);
+    setForwardMissedCount(String(sessions));
+    setForwardSummary(`Chronic absenteeism flagged by Registry: ${sessions} missed roll-call sessions recorded${datesStr}.`);
+    setForwardRegistryAction(`Parent/Guardian (${parent?.name || "On File"}) contacted by Registry front office; forwarded to Deputy HOI for administrative intervention & guardian summons.`);
+    setIsForwardModalOpen(true);
+  };
+
+  const handleSubmitForwardToDeputy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetLearner = learners.find((l) => l.id === forwardLearnerId);
+    if (!targetLearner || !forwardSummary.trim()) return;
+    setIsSubmittingForward(true);
+    try {
+      const schoolId = schoolProfile?.id || "sch-001";
+      const newRef = push(ref(rtdb, `schools/${schoolId}/counselingCases`));
+      const id = newRef.key || `cns-${Date.now()}`;
+      const gLower = targetLearner.grade.toLowerCase();
+      const wing = gLower.includes("7") || gLower.includes("8") || gLower.includes("9") || gLower.includes("junior") ? "Junior" : "Primary";
+      const nowIso = new Date().toISOString();
+      await set(newRef, {
+        id,
+        schoolId,
+        learnerId: targetLearner.id,
+        learnerName: `${targetLearner.firstName} ${targetLearner.lastName}`,
+        learnerGrade: targetLearner.grade,
+        wing,
+        sessionDate: nowIso.slice(0, 10),
+        category: "Attendance & Home Follow-up",
+        sensitivityLevel: "Routed to Deputy HOI",
+        cbePathwayRecommendation: "Undecided / Lower Grade",
+        presentingIssue: `[Chronic Absenteeism · ${forwardMissedCount} Missed Sessions] ${forwardSummary.trim()}`,
+        interventionPlan: forwardRegistryAction.trim() || "Forwarded to Deputy HOI for parent summons and attendance intervention.",
+        followUpDate: "",
+        status: "Open / Ongoing",
+        recordedBy: currentUser?.name || "School Secretary / Registry Clerk",
+        recordedByRole: "School Secretary / Registry Clerk",
+        updatedAt: nowIso,
+      });
+      addAuditLog(
+        "Forwarded Chronic Absenteeism Case to Deputy HOI",
+        `Registry forwarded ${targetLearner.firstName} ${targetLearner.lastName} (${targetLearner.grade}) to Deputy HOI`,
+        true
+      );
+      setIsForwardModalOpen(false);
+      setActionSuccessNotice(`Chronic absenteeism case for ${targetLearner.firstName} ${targetLearner.lastName} (${targetLearner.grade}) forwarded to Deputy HOI.`);
+    } finally {
+      setIsSubmittingForward(false);
+    }
+  };
+
 
   const isParent = currentUser?.role === 'parent';
   const isClassTeacher = currentUser?.role === 'teacher' && currentUser?.teacherType === 'class_teacher';
@@ -429,6 +523,111 @@ export const AttendanceRegisterView: React.FC<AttendanceRegisterViewProps> = ({
           </div>
         )}
       </div>
+
+      {isRegistryOrAdminOrOwner && (
+        <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-700" />
+              <span className="font-bold text-slate-900 text-xs">
+                Chronic Absenteeism Escalation Desk (Registry → Deputy HOI → HOI)
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                {chronicAbsenteesAllGrades.length} Flagged (≥4 Missed Sessions)
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600">
+              {chronicAbsenteesAllGrades.length > 0
+                ? `Flagged learners: ${chronicAbsenteesAllGrades.slice(0, 4).map((c) => `${c.learner.firstName} ${c.learner.lastName} (${c.learner.grade} · ${c.absentSessions} missed)`).join(", ")}${chronicAbsenteesAllGrades.length > 4 ? ` +${chronicAbsenteesAllGrades.length - 4} more` : ""}`
+                : "No learners currently exceed 4 missed sessions, or select any learner manually to forward an attendance case to the Deputy HOI."}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openForwardModalForLearner()}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs shadow-xs cursor-pointer"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>Forward Chronic Absentee to Deputy HOI</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isForwardModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 space-y-4 shadow-xl text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Forward Chronic Absenteeism Case to Deputy HOI</h3>
+                <p className="text-[11px] text-slate-500">Creates an official attendance case log routed to the Deputy Head of Institution.</p>
+              </div>
+              <button type="button" onClick={() => setIsForwardModalOpen(false)} className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
+            </div>
+            <form onSubmit={handleSubmitForwardToDeputy} className="space-y-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Select Learner *</label>
+                <select
+                  value={forwardLearnerId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    const found = chronicAbsenteesAllGrades.find((c) => c.learner.id === id);
+                    openForwardModalForLearner(id, found?.absentSessions || 4, found?.recentDates);
+                  }}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
+                  required
+                >
+                  {learners.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.firstName} {l.lastName} ({l.grade} · {l.studentId})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Total Missed Sessions *</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={forwardMissedCount}
+                  onChange={(e) => setForwardMissedCount(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Absenteeism Pattern &amp; Dates *</label>
+                <textarea
+                  rows={3}
+                  value={forwardSummary}
+                  onChange={(e) => setForwardSummary(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Registry Front-Office Follow-up &amp; Request to Deputy HOI *</label>
+                <textarea
+                  rows={3}
+                  value={forwardRegistryAction}
+                  onChange={(e) => setForwardRegistryAction(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
+                  required
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onClick={() => setIsForwardModalOpen(false)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" disabled={isSubmittingForward} className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg cursor-pointer">
+                  {isSubmittingForward ? "Forwarding..." : "Forward to Deputy HOI"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {actionSuccessNotice && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl flex items-center justify-between animate-fadeIn">

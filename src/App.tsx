@@ -305,6 +305,7 @@ const MainLayout: React.FC = () => {
                       { id: 'dashboard', label: 'Registry Dashboard', desc: 'Enrollment counts, front-office admissions & KEMIS readiness', icon: LayoutGrid, color: 'indigo' },
                       { id: 'learners', label: 'Learners & Parents (KEMIS)', desc: 'Register new admissions, UPI numbers & parent contact records', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance Registers', desc: 'View and print official class roll-call & term registers', icon: CalendarCheck, color: 'teal' },
+                      { id: 'counseling', label: 'Chronic Absenteeism Case Log', desc: 'Forward chronic absentees to Deputy HOI & track escalation status', icon: HeartHandshake, color: 'rose' },
                       { id: 'school', label: 'School Profile & Directory', desc: 'View official MoE/KNEC codes, grades & faculty directory', icon: Building2, color: 'violet' },
                     ]
                   : activeDesignation === 'guidance_counseling' || currentUser?.teacherType === 'guidance_counseling'
