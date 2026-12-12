@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { getSubjectsForGrade } from '../services/gradingService';
 import { CompetencyGrade } from '../types';
-import { BookOpen, FileCheck2, CalendarClock, History, Plus, Trash2, CheckCircle2, AlertTriangle, Upload, FileText } from 'lucide-react';
+import { BookOpen, FileCheck2, CalendarClock, History, Plus, Trash2, CheckCircle2, AlertTriangle, Upload, FileText, Printer, ShieldCheck } from 'lucide-react';
 import { parseSchemeOfWorkFile, ParsedSchemeSummary } from '../services/schemeParserService';
 
 const RUBRIC_OPTIONS: CompetencyGrade[] = ['EE1', 'EE2', 'ME1', 'ME2', 'AE1', 'AE2', 'BE1', 'BE2'];
@@ -188,6 +188,42 @@ export const CurriculumAndExamsView: React.FC = () => {
       status: 'submitted',
       lastUpdated: new Date().toISOString(),
     });
+  };
+
+  const [examFilterGrade, setExamFilterGrade] = useState<string>('ALL');
+
+  const formatExamDayHeading = (isoDate: string) => {
+    try {
+      const d = new Date(`${isoDate}T00:00:00`);
+      if (isNaN(d.getTime())) return isoDate;
+      return d.toLocaleDateString('en-KE', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }).toUpperCase();
+    } catch {
+      return isoDate;
+    }
+  };
+
+  const computeDurationLabel = (start: string, end: string) => {
+    const [sh, sm] = (start || '08:00').split(':').map(Number);
+    const [eh, em] = (end || '10:00').split(':').map(Number);
+    const mins = Math.max(0, (eh * 60 + em) - (sh * 60 + sm));
+    if (mins === 0) return '2 Hrs';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) return `${h} Hr${h > 1 ? 's' : ''} ${m} Mins`;
+    if (h > 0) return `${h} Hr${h > 1 ? 's' : ''}`;
+    return `${m} Mins`;
+  };
+
+  const classifyExamSession = (start: string) => {
+    const hour = Number((start || '08:00').split(':')[0]);
+    if (hour < 10) return 'SESSION 1 (MORNING)';
+    if (hour < 13) return 'SESSION 2 (MID-MORNING)';
+    return 'SESSION 3 (AFTERNOON)';
   };
 
   const handleAddExamSchedule = (e: React.FormEvent) => {
@@ -806,26 +842,41 @@ export const CurriculumAndExamsView: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: EXAM TIMETABLE & INVIGILATOR ROSTER */}
+      {/* TAB 3: OFFICIAL KNEC-STYLE EXAM TIMETABLE & INVIGILATOR ROSTER */}
       {subTab === 'exams' && (() => {
         const canSeeUnapprovedExams = isExamOfficer || canApproveExamTimetable;
-        const visibleExams = canSeeUnapprovedExams
+        const baseExams = canSeeUnapprovedExams
           ? examSchedules
           : examSchedules.filter((ex) => ex.approvalStatus === 'approved');
+        const visibleExams = (examFilterGrade === 'ALL'
+          ? baseExams
+          : baseExams.filter((ex) => ex.grade === examFilterGrade)
+        ).slice().sort((a, b) => `${a.examDate} ${a.startTime}`.localeCompare(`${b.examDate} ${b.startTime}`));
+
         const pendingApprovalCount = examSchedules.filter((ex) => ex.approvalStatus !== 'approved').length;
+        const primarySeriesTitle = visibleExams[0]?.examTitle || examTitle || 'End of Term Summative Assessment';
+
+        // Group papers chronologically by exam date (Day 1, Day 2, ...)
+        const uniqueDates = Array.from(new Set(visibleExams.map((e) => e.examDate))).sort();
+        const groupedByDay = uniqueDates.map((dateStr, idx) => ({
+          dayNumber: idx + 1,
+          dateStr,
+          dayHeading: formatExamDayHeading(dateStr),
+          papers: visibleExams.filter((e) => e.examDate === dateStr),
+        }));
 
         return (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {isExamOfficer && (
-              <form onSubmit={handleAddExamSchedule} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <form onSubmit={handleAddExamSchedule} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 no-print self-start">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-extrabold text-slate-900">Schedule Exam Paper &amp; Invigilator</h2>
+                  <h2 className="text-sm font-extrabold text-slate-900">Schedule Exam Paper</h2>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    Exam Dept Only
+                    Exam Council
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Draft papers are sent directly to the <strong>HOI / Deputy HOI</strong> for approval before appearing in teachers&apos; accounts.
+                  Add papers by date &amp; session. Drafts are routed to <strong>HOI / Deputy HOI</strong> for official sign-off before teacher release.
                 </p>
                 {scheduleError && (
                   <div className="flex items-start gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
@@ -834,12 +885,12 @@ export const CurriculumAndExamsView: React.FC = () => {
                   </div>
                 )}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Examination Cycle Title</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Examination Series Title</label>
                   <input type="text" value={examTitle} onChange={(e) => setExamTitle(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Grade / Class</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Candidate Grade</label>
                     <select value={examGrade} onChange={(e) => {
                       const g = e.target.value;
                       setExamGrade(g);
@@ -850,7 +901,7 @@ export const CurriculumAndExamsView: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Learning Area</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Learning Area / Paper</label>
                     <select value={examSubject} onChange={(e) => setExamSubject(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
                       {(getSubjectsForGrade(examGrade).length > 0 ? getSubjectsForGrade(examGrade).map((d) => ({ id: d.code, name: d.name })) : subjects).map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
                     </select>
@@ -858,25 +909,25 @@ export const CurriculumAndExamsView: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Date</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Exam Date</label>
                     <input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs" />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Start</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Start Time</label>
                     <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs" />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">End</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">End Time</label>
                     <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs" />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Room / Venue</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Exam Hall / Room</label>
                     <input type="text" value={venue} onChange={(e) => setVenue(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Assigned Invigilator</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Lead Invigilator</label>
                     <select value={invigilatorId} onChange={(e) => setInvigilatorId(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs">
                       {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                     </select>
@@ -884,118 +935,240 @@ export const CurriculumAndExamsView: React.FC = () => {
                 </div>
                 <button type="submit" className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Submit Paper to Timetable Draft</span>
+                  <span>Add Paper to Official Timetable</span>
                 </button>
               </form>
             )}
 
-            <div className={`${isExamOfficer ? 'lg:col-span-7' : 'lg:col-span-12'} bg-white rounded-2xl border border-slate-200 p-5 space-y-3`}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">
-                    Official Exam Timetable &amp; Invigilator Roster ({visibleExams.length})
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    {isExamOfficer
-                      ? 'Scheduled by Exam Department · Awaiting HOI / Deputy HOI sign-off before teacher release'
-                      : canApproveExamTimetable
-                        ? 'Executive Review · Approve draft exam timetable to automatically publish to all teachers'
-                        : 'Read-only official timetable approved by School Administration'}
-                  </p>
+            {/* OFFICIAL KNEC-FORMAT EXAMINATION TIMETABLE SHEET */}
+            <div className={`${isExamOfficer ? 'lg:col-span-8' : 'lg:col-span-12'} bg-white rounded-2xl border-2 border-slate-300 p-5 sm:p-6 space-y-5 shadow-2xs`}>
+              {/* Action & Cohort Filter Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 no-print">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-600">Cohort Filter:</span>
+                  <select
+                    value={examFilterGrade}
+                    onChange={(e) => setExamFilterGrade(e.target.value)}
+                    className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                  >
+                    <option value="ALL">All Candidate Grades ({baseExams.length} Papers)</option>
+                    {grades.map((g) => (
+                      <option key={g.id} value={g.name}>{g.name}</option>
+                    ))}
+                  </select>
                 </div>
-                {canApproveExamTimetable && pendingApprovalCount > 0 && (
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {canApproveExamTimetable && pendingApprovalCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => approveExamSchedule()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approve &amp; Publish ({pendingApprovalCount})</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => approveExamSchedule()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer self-start"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Approve &amp; Publish All ({pendingApprovalCount})</span>
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Official Timetable</span>
                   </button>
-                )}
+                </div>
               </div>
 
-              {visibleExams.length === 0 ? (
-                <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4">
-                  {isExamOfficer
-                    ? 'No exam sessions scheduled yet. Use the Exam Department form on the left to add papers.'
-                    : canApproveExamTimetable
-                      ? 'No exam timetable drafts have been submitted by the Exam Department Officer yet.'
-                      : 'No official exam timetable has been approved and published by the HOI or Deputy HOI yet.'}
+              {/* Official School & KNEC Examination Masthead */}
+              <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
+                <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-500">
+                  REPUBLIC OF KENYA · MINISTRY OF EDUCATION · SCHOOL EXAMINATIONS COUNCIL
                 </p>
+                <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-slate-900">
+                  {schoolProfile?.name || 'MWIVONA COMPREHENSIVE SCHOOL'}
+                </h2>
+                <p className="text-xs font-bold uppercase text-indigo-800">
+                  OFFICIAL EXAMINATION TIMETABLE &amp; INVIGILATION ROSTER
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-700 pt-1">
+                  <span><strong>SERIES:</strong> {primarySeriesTitle.toUpperCase()}</span>
+                  <span>|</span>
+                  <span><strong>TERM:</strong> {termLabel.toUpperCase()}</span>
+                  <span>|</span>
+                  <span><strong>KNEC CODE:</strong> {schoolProfile?.knecCode || schoolProfile?.registrationCode || '37614209'}</span>
+                  <span>|</span>
+                  <span><strong>COHORT:</strong> {examFilterGrade === 'ALL' ? 'ALL GRADES' : examFilterGrade.toUpperCase()}</span>
+                </div>
+              </div>
+
+              {groupedByDay.length === 0 ? (
+                <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-5 text-center">
+                  {isExamOfficer
+                    ? 'No exam papers scheduled for this selection yet. Use the Schedule Exam Paper panel to add papers by date and session.'
+                    : canApproveExamTimetable
+                      ? 'No exam timetable drafts have been submitted by the Examinations Council yet.'
+                      : 'No official exam timetable has been approved and published by the Head of Institution yet.'}
+                </div>
               ) : (
-                <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-slate-900 text-white">
-                        <th className="py-2 px-3">Date &amp; Time</th>
-                        <th className="py-2 px-3">Grade &amp; Subject</th>
-                        <th className="py-2 px-3">Venue</th>
-                        <th className="py-2 px-3">Invigilator</th>
-                        <th className="py-2 px-3">Status</th>
-                        {(isExamOfficer || canApproveExamTimetable) && (
-                          <th className="py-2 px-3 text-right">Action</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {visibleExams.map((ex) => {
-                        const isApproved = ex.approvalStatus === 'approved';
-                        return (
-                          <tr key={ex.id} className="hover:bg-slate-50">
-                            <td className="py-2 px-3 font-medium">
-                              <div>{ex.examDate}</div>
-                              <div className="text-[11px] text-slate-500">{ex.startTime} – {ex.endTime}</div>
-                            </td>
-                            <td className="py-2 px-3">
-                              <div className="font-bold text-slate-900">{ex.grade} · {ex.subjectName}</div>
-                              <div className="text-[11px] text-indigo-600">{ex.examTitle}</div>
-                            </td>
-                            <td className="py-2 px-3 text-slate-600">{ex.venue}</td>
-                            <td className="py-2 px-3 font-semibold text-emerald-700">{ex.invigilatorName}</td>
-                            <td className="py-2 px-3">
-                              {isApproved ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                  Approved{ex.approvedBy ? ` · ${ex.approvedBy}` : ''}
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                                  Pending HOI/Deputy Approval
-                                </span>
+                <div className="space-y-5">
+                  {groupedByDay.map((dayGroup) => (
+                    <div key={dayGroup.dateStr} className="border-2 border-slate-800 rounded-xl overflow-hidden">
+                      {/* Day Banner */}
+                      <div className="bg-slate-900 text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-black tracking-wide">
+                          DAY {dayGroup.dayNumber} — {dayGroup.dayHeading}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-300">
+                          {dayGroup.papers.length} Scheduled Paper{dayGroup.papers.length > 1 ? 's' : ''}
+                        </span>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-slate-100 text-slate-800 border-b-2 border-slate-800 font-extrabold uppercase text-[10px] tracking-wider">
+                              <th className="py-2.5 px-3 border-r border-slate-300">Session &amp; Time</th>
+                              <th className="py-2.5 px-3 border-r border-slate-300">Code &amp; Learning Area</th>
+                              <th className="py-2.5 px-3 border-r border-slate-300">Duration</th>
+                              <th className="py-2.5 px-3 border-r border-slate-300">Grade / Cohort</th>
+                              <th className="py-2.5 px-3 border-r border-slate-300">Exam Room</th>
+                              <th className="py-2.5 px-3 border-r border-slate-300">Invigilator</th>
+                              <th className="py-2.5 px-3">Status</th>
+                              {(isExamOfficer || canApproveExamTimetable) && (
+                                <th className="py-2.5 px-3 text-right no-print">Action</th>
                               )}
-                            </td>
-                            {(isExamOfficer || canApproveExamTimetable) && (
-                              <td className="py-2 px-3 text-right">
-                                <div className="inline-flex items-center gap-1">
-                                  {canApproveExamTimetable && !isApproved && (
-                                    <button
-                                      type="button"
-                                      onClick={() => approveExamSchedule(ex.id)}
-                                      className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
-                                    >
-                                      Approve
-                                    </button>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-300">
+                            {dayGroup.papers.map((ex, pIdx) => {
+                              const isApproved = ex.approvalStatus === 'approved';
+                              const matchedSubj = getSubjectsForGrade(ex.grade).find(
+                                (s) => s.name.toLowerCase() === ex.subjectName.toLowerCase()
+                              );
+                              const paperCode = matchedSubj?.code || `CBC-${String(pIdx + 1).padStart(2, '0')}`;
+                              const durationStr = computeDurationLabel(ex.startTime, ex.endTime);
+                              const sessionLabel = classifyExamSession(ex.startTime);
+                              return (
+                                <tr key={ex.id} className="hover:bg-slate-50/80">
+                                  <td className="py-2.5 px-3 border-r border-slate-200 align-top">
+                                    <span className="block text-[9px] font-extrabold text-indigo-700 uppercase">
+                                      {sessionLabel}
+                                    </span>
+                                    <span className="font-mono font-bold text-slate-900">
+                                      {ex.startTime} – {ex.endTime}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-200 align-top">
+                                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 mr-1.5">
+                                      {paperCode}
+                                    </span>
+                                    <span className="font-extrabold text-slate-900">{ex.subjectName}</span>
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-200 font-mono font-semibold text-slate-700 align-top">
+                                    {durationStr}
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-800 align-top">
+                                    {ex.grade}
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-200 text-slate-700 align-top">
+                                    {ex.venue}
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-200 font-bold text-emerald-800 align-top">
+                                    {ex.invigilatorName}
+                                  </td>
+                                  <td className="py-2.5 px-3 align-top">
+                                    {isApproved ? (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-300">
+                                        Approved{ex.approvedBy ? ` · ${ex.approvedBy}` : ''}
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300">
+                                        Draft · Awaiting HOI Sign-Off
+                                      </span>
+                                    )}
+                                  </td>
+                                  {(isExamOfficer || canApproveExamTimetable) && (
+                                    <td className="py-2.5 px-3 text-right align-top no-print">
+                                      <div className="inline-flex items-center gap-1">
+                                        {canApproveExamTimetable && !isApproved && (
+                                          <button
+                                            type="button"
+                                            onClick={() => approveExamSchedule(ex.id)}
+                                            className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
+                                          >
+                                            Approve
+                                          </button>
+                                        )}
+                                        {isExamOfficer && (
+                                          <button
+                                            type="button"
+                                            onClick={() => deleteExamSchedule(ex.id)}
+                                            className="p-1 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                            title="Remove paper"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    </td>
                                   )}
-                                  {isExamOfficer && (
-                                    <button
-                                      type="button"
-                                      onClick={() => deleteExamSchedule(ex.id)}
-                                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
-                                      title="Remove paper"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            )}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Official Break / Tea & Lunch Notice Bar */}
+                      <div className="bg-slate-50 px-4 py-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-600">
+                        <span>MORNING BREAK: 10:00 – 10:30 HRS</span>
+                        <span>LUNCH BREAK: 12:30 – 14:00 HRS</span>
+                        <span>CANDIDATES SEATED 15 MINS BEFORE START</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
+
+              {/* Official Instructions to Candidates & Invigilators */}
+              <div className="bg-slate-50 rounded-xl border border-slate-300 p-3.5 text-[11px] text-slate-700 space-y-1">
+                <p className="font-extrabold uppercase text-slate-900 text-[10px] tracking-wider">
+                  INSTRUCTIONS TO CANDIDATES &amp; INVIGILATORS:
+                </p>
+                <ol className="list-decimal list-inside space-y-0.5 text-[11px]">
+                  <li>All candidates must be seated in the designated examination room <strong>15 minutes</strong> before the scheduled start time.</li>
+                  <li>Invigilators must collect sealed question papers from the Examinations Council office <strong>20 minutes</strong> prior to each session and return scripts immediately after the paper.</li>
+                  <li>No unauthorized notes, mobile phones, or programmable calculators are permitted inside the examination venue.</li>
+                </ol>
+              </div>
+
+              {/* Official Institutional Sign-Off Footer */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t-2 border-slate-900 text-xs">
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Compiled &amp; Verified By (Examinations Council):
+                  </span>
+                  <span className="font-extrabold text-slate-900 block mt-1">
+                    {visibleExams[0]?.createdBy || (isExamOfficer ? currentUser?.name : 'Examinations Council Officer')}
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-500">
+                    Sign &amp; Date: _______________________
+                  </span>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Approved &amp; Ratified By (Head of Institution):
+                  </span>
+                  <span className="font-extrabold text-slate-900 block mt-1 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{visibleExams.find((e) => e.approvedBy)?.approvedBy || schoolProfile?.principalName || 'Head of Institution'}</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-500">
+                    Official School Stamp &amp; Date: _____________
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         );
