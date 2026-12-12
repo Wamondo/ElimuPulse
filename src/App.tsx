@@ -275,13 +275,15 @@ const MainLayout: React.FC = () => {
                   ? 'exam_council'
                   : resolvedDepartment.includes('senior teacher')
                   ? 'senior_teacher'
-                  : resolvedDepartment.includes('registry') || resolvedDepartment.includes('clerk')
+                  : resolvedDepartment.includes('bursar') || resolvedDepartment.includes('accounts') || resolvedDepartment.includes('finance')
+                  ? 'bursar'
+                  : resolvedDepartment.includes('registry') || resolvedDepartment.includes('secretary') || resolvedDepartment.includes('clerk')
                   ? 'registry_clerk'
                   : undefined;
               const activeDesignation =
                 currentUser?.ownerDesignation ||
                 currentUser?.adminDesignation ||
-                (['hoi', 'deputy_hoi', 'senior_teacher', 'exam_council', 'guidance_counseling', 'registry_clerk'].includes(resolvedTeacherType || '')
+                (['hoi', 'deputy_hoi', 'senior_teacher', 'exam_council', 'guidance_counseling', 'bursar', 'registry_clerk'].includes(resolvedTeacherType || '')
                   ? resolvedTeacherType
                   : inferredDeptDesignation);
               const modules =

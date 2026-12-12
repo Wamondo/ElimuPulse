@@ -166,7 +166,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         currentUser.teacherType === 'class_teacher' ||
         Boolean(matchedRegTeacher?.assignedGrade || currentUser.teacherGrade);
       const assignedGrade = matchedRegTeacher?.assignedGrade || currentUser.teacherGrade || '';
-      const designation = isSeniorTeacher
+      const isBursarDept = /bursar|accounts|finance/i.test(dept) || currentUser.adminDesignation === 'bursar';
+      const isRegistryDept = !isBursarDept && (/registry|secretary|clerk/i.test(dept) || currentUser.adminDesignation === 'registry_clerk');
+      const designation = isBursarDept
+        ? 'Bursar / Accounts Clerk'
+        : isRegistryDept
+        ? 'School Secretary / Clerk'
+        : isSeniorTeacher
         ? `Senior Teacher (C4/C5)${assignedGrade ? ` · ${assignedGrade}` : ''}`
         : isClassTeacher
         ? `Class Teacher${assignedGrade ? ` · ${assignedGrade}` : ''}`
