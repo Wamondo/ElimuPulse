@@ -1697,6 +1697,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
       {/* ============================= */}
       {activeTab === 'admins' && (
         <div className="space-y-6">
+          {isHoiOrOwner && (
           <div className="bg-white rounded-xl border border-indigo-200 p-6 space-y-4 text-xs shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
@@ -1793,6 +1794,8 @@ export const SchoolAcademicSetupView: React.FC = () => {
             )}
           </div>
 
+          )}
+
         <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5 text-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
@@ -1807,14 +1810,20 @@ export const SchoolAcademicSetupView: React.FC = () => {
               >
                 <span>Export Staff Directory PDF</span>
               </button>
-              <button
-                type="button"
-                onClick={handleOpenAddAdmin}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Register Administrator</span>
-            </button>
+              {isHoiOrOwner ? (
+                <button
+                  type="button"
+                  onClick={handleOpenAddAdmin}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Register Administrator</span>
+                </button>
+              ) : (
+                <span className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 font-semibold text-[11px] self-start sm:self-auto">
+                  Read-Only Directory (HOI Edit Only)
+                </span>
+              )}
           </div>
 
           <div className="overflow-x-auto">
@@ -1824,9 +1833,9 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   <th className="py-2.5 px-4">Officer Name</th>
                   <th className="py-2.5 px-3">Role / Designation</th>
                   <th className="py-2.5 px-3">Registered Phone (Login)</th>
-                  <th className="py-2.5 px-3">National / Staff ID (Password)</th>
+                  {isHoiOrOwner && <th className="py-2.5 px-3">National / Staff ID (Password)</th>}
                   <th className="py-2.5 px-3">Official Email</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
+                  {isHoiOrOwner && <th className="py-2.5 px-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1846,28 +1855,32 @@ export const SchoolAcademicSetupView: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3 px-3 font-mono font-medium text-slate-800">{adm.phone}</td>
-                    <td className="py-3 px-3 font-mono text-slate-600">
-                      <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                        {adm.nationalOrStaffId}
-                      </span>
-                    </td>
+                    {isHoiOrOwner && (
+                      <td className="py-3 px-3 font-mono text-slate-600">
+                        <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                          {adm.nationalOrStaffId}
+                        </span>
+                      </td>
+                    )}
                     <td className="py-3 px-3 text-slate-600 font-mono">{adm.email}</td>
-                    <td className="py-3 px-4 text-right">
-                      {adminAccounts.length > 1 && (
-                        <button
-                          onClick={() => {
-                            if (confirm(`Remove administrator ${adm.name}?`)) {
-                              deleteAdminAccount(adm.id);
-                              showNotification(`Removed administrator ${adm.name}`);
-                            }
-                          }}
-                          className="p-1 text-rose-500 hover:text-rose-700 transition-colors cursor-pointer"
-                          title="Remove officer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </td>
+                    {isHoiOrOwner && (
+                      <td className="py-3 px-4 text-right">
+                        {adminAccounts.length > 1 && (
+                          <button
+                            onClick={() => {
+                              if (confirm(`Remove administrator ${adm.name}?`)) {
+                                deleteAdminAccount(adm.id);
+                                showNotification(`Removed administrator ${adm.name}`);
+                              }
+                            }}
+                            className="p-1 text-rose-500 hover:text-rose-700 transition-colors cursor-pointer"
+                            title="Remove officer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -2030,23 +2043,29 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 Kenyan CBC 3-tier structure: Lower Primary (Grades 1-3), Upper Primary (Grades 4-6), and Junior Secondary School (Grades 7-9).
               </p>
             </div>
-            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-              <button
-                onClick={handleEnsureAllGrades}
-                className="flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg border border-indigo-200 transition-colors cursor-pointer text-xs"
-                title="Automatically verify and register all CBC Grade 1 through 9 cohorts"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Auto-Ensure Grades 1 to 9</span>
-              </button>
-              <button
-                onClick={handleOpenAddGrade}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Register New Grade / Stream</span>
-              </button>
-            </div>
+            {isHoiOrOwner ? (
+              <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+                <button
+                  onClick={handleEnsureAllGrades}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg border border-indigo-200 transition-colors cursor-pointer text-xs"
+                  title="Automatically verify and register all CBC Grade 1 through 9 cohorts"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Auto-Ensure Grades 1 to 9</span>
+                </button>
+                <button
+                  onClick={handleOpenAddGrade}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Register New Grade / Stream</span>
+                </button>
+              </div>
+            ) : (
+              <span className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 font-semibold text-[11px] self-start sm:self-auto">
+                Read-Only Grades Directory (HOI Edit Only)
+              </span>
+            )}
           </div>
 
           {/* Tier filter pill buttons */}
@@ -2086,27 +2105,29 @@ export const SchoolAcademicSetupView: React.FC = () => {
                         </span>
                         <h3 className="text-base font-bold text-slate-900 mt-1">{g.name}</h3>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => handleOpenEditGrade(g)}
-                          className="p-1 text-slate-500 hover:text-indigo-600 cursor-pointer"
-                          title="Edit grade"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (confirm(`Remove grade ${g.name}?`)) {
-                              deleteGrade(g.id);
-                              showNotification(`Removed ${g.name}`);
-                            }
-                          }}
-                          className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                          title="Delete grade"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      {isHoiOrOwner && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => handleOpenEditGrade(g)}
+                            className="p-1 text-slate-500 hover:text-indigo-600 cursor-pointer"
+                            title="Edit grade"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (confirm(`Remove grade ${g.name}?`)) {
+                                deleteGrade(g.id);
+                                showNotification(`Removed ${g.name}`);
+                              }
+                            }}
+                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                            title="Delete grade"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-1.5 text-slate-700">
@@ -2142,23 +2163,29 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 Official learning areas for Junior School (Grades 7-9), Upper Primary (Grades 4-6), and Lower Primary (Grades 1-3).
               </p>
             </div>
-            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-              <button
-                onClick={handleEnsureStandardSubjects}
-                className="flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg border border-indigo-200 transition-colors cursor-pointer text-xs"
-                title="Automatically verify and register standard Kenyan CBC learning areas"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Auto-Ensure Standard Subjects</span>
-              </button>
-              <button
-                onClick={handleOpenAddSubject}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Register New Subject</span>
-              </button>
-            </div>
+            {isHoiOrOwner ? (
+              <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+                <button
+                  onClick={handleEnsureStandardSubjects}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg border border-indigo-200 transition-colors cursor-pointer text-xs"
+                  title="Automatically verify and register standard Kenyan CBC learning areas"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Auto-Ensure Standard Subjects</span>
+                </button>
+                <button
+                  onClick={handleOpenAddSubject}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Register New Subject</span>
+                </button>
+              </div>
+            ) : (
+              <span className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 font-semibold text-[11px] self-start sm:self-auto">
+                Read-Only Curriculum Directory (HOI Edit Only)
+              </span>
+            )}
           </div>
 
           {/* Wing / Section filter buttons */}
@@ -2218,7 +2245,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   <th className="py-2.5 px-3">Applicable Grades</th>
                   <th className="py-2.5 px-3">Assigned Lead Teacher</th>
                   <th className="py-2.5 px-3">Core Learning Outcomes</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
+                  {isHoiOrOwner && <th className="py-2.5 px-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -2264,29 +2291,31 @@ export const SchoolAcademicSetupView: React.FC = () => {
                       <td className="py-3 px-3 text-slate-600 max-w-xs truncate">
                         {sub.description || 'CBC Core curriculum study area.'}
                       </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => handleOpenEditSubject(sub)}
-                            className="p-1 text-indigo-600 hover:text-indigo-900 cursor-pointer"
-                            title="Edit subject"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (confirm(`Remove subject ${sub.name}?`)) {
-                                deleteSubject(sub.id);
-                                showNotification(`Removed subject ${sub.name}`);
-                              }
-                            }}
-                            className="p-1 text-rose-500 hover:text-rose-700 cursor-pointer"
-                            title="Remove subject"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
+                      {isHoiOrOwner && (
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => handleOpenEditSubject(sub)}
+                              className="p-1 text-indigo-600 hover:text-indigo-900 cursor-pointer"
+                              title="Edit subject"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (confirm(`Remove subject ${sub.name}?`)) {
+                                  deleteSubject(sub.id);
+                                  showNotification(`Removed subject ${sub.name}`);
+                                }
+                              }}
+                              className="p-1 text-rose-500 hover:text-rose-700 cursor-pointer"
+                              title="Remove subject"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
