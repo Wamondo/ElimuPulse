@@ -1889,13 +1889,19 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 Register teachers with their phone (07.../01...) and National/Staff ID. Class teachers represent full grades; subject teachers assess registered learning areas.
               </p>
             </div>
-            <button
-              onClick={handleOpenAddTeacher}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Register New Teacher</span>
-            </button>
+            {isHoiOrOwner ? (
+              <button
+                onClick={handleOpenAddTeacher}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Register New Teacher</span>
+              </button>
+            ) : (
+              <span className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 font-semibold text-[11px] self-start sm:self-auto">
+                Read-Only Faculty Directory (HOI Edit Only)
+              </span>
+            )}
           </div>
 
           {/* Search bar */}
@@ -1917,10 +1923,10 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   <th className="py-2.5 px-4">Teacher Name</th>
                   <th className="py-2.5 px-3">Role Type</th>
                   <th className="py-2.5 px-3">Registered Phone (Login)</th>
-                  <th className="py-2.5 px-3">Staff / National ID (Password)</th>
+                  {isHoiOrOwner && <th className="py-2.5 px-3">Staff / National ID (Password)</th>}
                   <th className="py-2.5 px-3">Assigned Grade / Subjects</th>
                   <th className="py-2.5 px-3">Department</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
+                  {isHoiOrOwner && <th className="py-2.5 px-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1962,11 +1968,13 @@ export const SchoolAcademicSetupView: React.FC = () => {
                         })()}
                       </td>
                       <td className="py-3 px-3 font-mono font-medium text-slate-800">{t.phone}</td>
-                      <td className="py-3 px-3 font-mono text-slate-700">
-                        <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                          {t.nationalOrStaffId}
-                        </span>
-                      </td>
+                      {isHoiOrOwner && (
+                        <td className="py-3 px-3 font-mono text-slate-700">
+                          <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                            {t.nationalOrStaffId}
+                          </span>
+                        </td>
+                      )}
                       <td className="py-3 px-3 text-slate-700">
                         <div className="flex flex-wrap gap-1 max-w-xs">
                           {t.registeredSubjects.map((sub, sIdx) => (
@@ -1977,29 +1985,31 @@ export const SchoolAcademicSetupView: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-3 px-3 text-slate-600">{t.department}</td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => handleOpenEditTeacher(t)}
-                            className="p-1 text-indigo-600 hover:text-indigo-900 cursor-pointer"
-                            title="Edit teacher"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (confirm(`Remove teacher ${t.name}?`)) {
-                                deleteTeacher(t.id);
-                                showNotification(`Removed teacher ${t.name}`);
-                              }
-                            }}
-                            className="p-1 text-rose-500 hover:text-rose-700 cursor-pointer"
-                            title="Remove teacher"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
+                      {isHoiOrOwner && (
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => handleOpenEditTeacher(t)}
+                              className="p-1 text-indigo-600 hover:text-indigo-900 cursor-pointer"
+                              title="Edit teacher"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (confirm(`Remove teacher ${t.name}?`)) {
+                                  deleteTeacher(t.id);
+                                  showNotification(`Removed teacher ${t.name}`);
+                                }
+                              }}
+                              className="p-1 text-rose-500 hover:text-rose-700 cursor-pointer"
+                              title="Remove teacher"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
               </tbody>
