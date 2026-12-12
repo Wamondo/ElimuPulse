@@ -306,7 +306,7 @@ const MainLayout: React.FC = () => {
                       { id: 'learners', label: 'Learners & Parents (KEMIS)', desc: 'Register new admissions, UPI numbers & parent contact records', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance Registers', desc: 'View and print official class roll-call & term registers', icon: CalendarCheck, color: 'teal' },
                       { id: 'counseling', label: 'Chronic Absenteeism Case Log', desc: 'Forward chronic absentees to Deputy HOI & track escalation status', icon: HeartHandshake, color: 'rose' },
-                      { id: 'school', label: 'School Profile & Directory', desc: 'View official MoE/KNEC codes, grades & faculty directory', icon: Building2, color: 'violet' },
+                      { id: 'school', label: 'Grade Levels & Streams', desc: 'Manage Grades 1–9 streams, classrooms & learner capacities', icon: Building2, color: 'violet' },
                     ]
                   : activeDesignation === 'guidance_counseling' || currentUser?.teacherType === 'guidance_counseling'
                   ? [
@@ -351,7 +351,7 @@ const MainLayout: React.FC = () => {
                       { id: 'dashboard', label: 'Exam Council Dashboard', desc: 'KPSEA/KJSEA readiness, mark submission progress & grade analytics', icon: LayoutGrid, color: 'indigo' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Configure test weightings (Test 1–3), audit scoresheets & publish report cards', icon: FileSpreadsheet, color: 'rose' },
                       { id: 'curriculum', label: 'Exam Timetable & Mark Audit', desc: 'Schedule exam papers, invigilator roster & inspect mark-edit audit logs', icon: FileSpreadsheet, color: 'indigo' },
-                      { id: 'school', label: 'CBC Subjects & Grades', desc: 'Configure CBC curriculum learning areas & subject examiners', icon: Building2, color: 'violet' },
+                      { id: 'school', label: 'CBC Subjects & Examiners', desc: 'Configure CBC curriculum learning areas & subject examiners', icon: Building2, color: 'violet' },
                       { id: 'learners', label: 'Candidate & Learner Roll', desc: 'Verify candidate lists, UPI/admission numbers & grade cohorts', icon: Users, color: 'sky' },
                       { id: 'reports', label: 'Academic Analysis Reports', desc: 'Mean scores, grade distributions & CBC rubric analytics', icon: BarChart3, color: 'slate' },
                     ]

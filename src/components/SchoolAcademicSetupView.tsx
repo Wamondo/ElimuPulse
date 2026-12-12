@@ -198,19 +198,45 @@ export const SchoolAcademicSetupView: React.FC = () => {
     syncAllDataToFirestore,
   } = useApp();
 
+  const resolvedDesig = String(
+    currentUser?.ownerDesignation || currentUser?.adminDesignation || currentUser?.teacherType || ''
+  );
+  const isRegistryClerk = Boolean(
+    !isOwner &&
+      currentUser?.role !== 'admin' &&
+      resolvedDesig === 'registry_clerk'
+  );
   const isExamCouncil = Boolean(
     !isOwner &&
       currentUser?.role !== 'admin' &&
-      ['exam_council', 'exam_officer', 'exams_officer'].includes(
-        String(currentUser?.adminDesignation || currentUser?.teacherType || '')
-      )
+      ['exam_council', 'exam_officer', 'exams_officer'].includes(resolvedDesig)
   );
-  const [activeTab, setActiveTab] = useState<TabKey>(isExamCouncil ? 'subjects' : 'school');
+  const isSeniorTeacher = Boolean(
+    !isOwner &&
+      currentUser?.role !== 'admin' &&
+      resolvedDesig === 'senior_teacher'
+  );
+  const isHoiOrOwnerStrict = Boolean(
+    isOwner ||
+      currentUser?.role === 'admin' ||
+      ['hoi', 'owner'].includes(resolvedDesig)
+  );
+  const canAccessGradesTab = Boolean(isHoiOrOwnerStrict || isRegistryClerk);
+  const canManageGrades = Boolean(isHoiOrOwnerStrict || isRegistryClerk);
+  const canManageSubjects = Boolean(isHoiOrOwnerStrict || isExamCouncil);
+
+  const [activeTab, setActiveTab] = useState<TabKey>(
+    isRegistryClerk ? 'grades' : (isExamCouncil || isSeniorTeacher) ? 'subjects' : 'school'
+  );
   React.useEffect(() => {
-    if (isExamCouncil && activeTab !== 'subjects' && activeTab !== 'grades') {
+    if (isRegistryClerk && activeTab !== 'grades') {
+      setActiveTab('grades');
+    } else if ((isExamCouncil || isSeniorTeacher) && activeTab !== 'subjects') {
       setActiveTab('subjects');
+    } else if (!canAccessGradesTab && activeTab === 'grades' && canAccessGradesTab) {
+      setActiveTab(isHoiOrOwnerStrict ? 'school' : 'subjects');
     }
-  }, [isExamCouncil, activeTab]);
+  }, [isRegistryClerk, isExamCouncil, isSeniorTeacher, canAccessGradesTab, isHoiOrOwnerStrict, activeTab]);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [isRegisterSchoolOpen, setIsRegisterSchoolOpen] = useState(false);
   const [isSchoolLockModalOpen, setIsSchoolLockModalOpen] = useState(false);
@@ -245,7 +271,6 @@ export const SchoolAcademicSetupView: React.FC = () => {
       currentUser?.role === 'admin' ||
       ['hoi', 'deputy_hoi', 'owner'].includes(currentUser?.ownerDesignation || '')
   );
-  const canManageSubjectsAndGrades = Boolean(isHoiOrOwner || isExamCouncil);
 
   const activeCal = schoolProfile.termCalendar;
   const [calYear, setCalYear] = useState<string>(activeCal?.academicYear || schoolProfile.academicYear || '2026');
@@ -870,7 +895,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
 
       {/* Navigation Sub-Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto pb-1 text-xs font-medium">
-        {!isExamCouncil && (
+        {!isRegistryClerk && !isExamCouncil && !isSeniorTeacher && (
           <>
             <button
               onClick={() => setActiveTab('school')}
@@ -910,31 +935,35 @@ export const SchoolAcademicSetupView: React.FC = () => {
           </>
         )}
 
-        <button
-          onClick={() => setActiveTab('subjects')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-t-lg transition-colors cursor-pointer border-b-2 font-semibold ${
-            activeTab === 'subjects'
-              ? 'border-indigo-600 text-indigo-700 bg-white'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          <span>{isExamCouncil ? `1. CBC Subjects & Examiners (${subjects.length})` : `5. CBC Subjects (${subjects.length})`}</span>
-        </button>
+        {canAccessGradesTab && (
+          <button
+            onClick={() => setActiveTab('grades')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-t-lg transition-colors cursor-pointer border-b-2 font-semibold ${
+              activeTab === 'grades'
+                ? 'border-indigo-600 text-indigo-700 bg-white'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <GraduationCap className="w-4 h-4" />
+            <span>{isRegistryClerk ? `Grade Levels & Streams (${grades.length})` : `4. Grades 1 to 9 (${grades.length})`}</span>
+          </button>
+        )}
 
-        <button
-          onClick={() => setActiveTab('grades')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-t-lg transition-colors cursor-pointer border-b-2 font-semibold ${
-            activeTab === 'grades'
-              ? 'border-indigo-600 text-indigo-700 bg-white'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-          }`}
-        >
-          <GraduationCap className="w-4 h-4" />
-          <span>{isExamCouncil ? `2. Grade Cohorts (${grades.length})` : `4. Grades 1 to 9 (${grades.length})`}</span>
-        </button>
+        {!isRegistryClerk && (
+          <button
+            onClick={() => setActiveTab('subjects')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-t-lg transition-colors cursor-pointer border-b-2 font-semibold ${
+              activeTab === 'subjects'
+                ? 'border-indigo-600 text-indigo-700 bg-white'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>{isExamCouncil || isSeniorTeacher ? `CBC Subjects & Examiners (${subjects.length})` : `5. CBC Subjects (${subjects.length})`}</span>
+          </button>
+        )}
 
-        {!isExamCouncil && (
+        {!isRegistryClerk && !isExamCouncil && !isSeniorTeacher && (
           <button
             onClick={() => setActiveTab('guide')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-t-lg transition-colors cursor-pointer border-b-2 font-semibold ml-auto ${
@@ -1047,7 +1076,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
           </div>
 
           {/* School Lock Status Live Banner (HOI & Owner Only) */}
-          {canManageSubjectsAndGrades && (schoolProfile.isLocked ? (
+          {canManageSubjects && (schoolProfile.isLocked ? (
             <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-start justify-between gap-3 text-rose-900 text-xs">
               <div className="flex items-start gap-2.5">
                 <Lock className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
@@ -1096,7 +1125,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
 
 
           {/* HOI Academic Calendar & Term Governance Control (HOI & Owner Only) */}
-          {canManageSubjectsAndGrades && (
+          {canManageSubjects && (
           <div className="bg-white rounded-xl border-2 border-indigo-200 p-6 space-y-5 shadow-xs">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
@@ -1123,7 +1152,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 </p>
               </div>
 
-              {canManageSubjectsAndGrades && (
+              {canManageSubjects && (
                 <div className="flex items-center gap-2 flex-wrap">
                   {(!activeCal || !activeCal.isDateLocked) && (
                     <button
@@ -1414,13 +1443,13 @@ export const SchoolAcademicSetupView: React.FC = () => {
 
           )}
 
-          <form onSubmit={(e) => { if (!canManageSubjectsAndGrades) { e.preventDefault(); return; } handleSaveSchool(e); }} className="bg-white rounded-xl border border-slate-200 p-6 space-y-6 text-xs">
+          <form onSubmit={(e) => { if (!canManageSubjects) { e.preventDefault(); return; } handleSaveSchool(e); }} className="bg-white rounded-xl border border-slate-200 p-6 space-y-6 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Institution Identity & Registration Particulars</h2>
                 <p className="text-xs text-slate-500">Official Ministry of Education details shown on all PDF receipts and competency scorecards for {schoolProfile.name}.</p>
               </div>
-              {canManageSubjectsAndGrades ? (
+              {canManageSubjects ? (
                 <button
                   type="submit"
                   disabled={isSavingSchool}
@@ -1435,7 +1464,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 </span>
               )}
             </div>
-            <fieldset disabled={!canManageSubjectsAndGrades} className="space-y-6 disabled:opacity-95">
+            <fieldset disabled={!canManageSubjects} className="space-y-6 disabled:opacity-95">
 
           {/* Official Institutional & Examination Seals Showcase */}
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -1716,7 +1745,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
       {/* ============================= */}
       {activeTab === 'admins' && (
         <div className="space-y-6">
-          {canManageSubjectsAndGrades && (
+          {canManageSubjects && (
           <div className="bg-white rounded-xl border border-indigo-200 p-6 space-y-4 text-xs shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
@@ -1829,7 +1858,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
               >
                 <span>Export Staff Directory PDF</span>
               </button>
-              {canManageSubjectsAndGrades ? (
+              {canManageSubjects ? (
                 <button
                   type="button"
                   onClick={handleOpenAddAdmin}
@@ -1852,9 +1881,9 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   <th className="py-2.5 px-4">Officer Name</th>
                   <th className="py-2.5 px-3">Role / Designation</th>
                   <th className="py-2.5 px-3">Registered Phone (Login)</th>
-                  {canManageSubjectsAndGrades && <th className="py-2.5 px-3">National / Staff ID (Password)</th>}
+                  {canManageSubjects && <th className="py-2.5 px-3">National / Staff ID (Password)</th>}
                   <th className="py-2.5 px-3">Official Email</th>
-                  {canManageSubjectsAndGrades && <th className="py-2.5 px-4 text-right">Actions</th>}
+                  {canManageSubjects && <th className="py-2.5 px-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1874,7 +1903,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3 px-3 font-mono font-medium text-slate-800">{adm.phone}</td>
-                    {canManageSubjectsAndGrades && (
+                    {canManageSubjects && (
                       <td className="py-3 px-3 font-mono text-slate-600">
                         <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                           {adm.nationalOrStaffId}
@@ -1882,7 +1911,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                       </td>
                     )}
                     <td className="py-3 px-3 text-slate-600 font-mono">{adm.email}</td>
-                    {canManageSubjectsAndGrades && (
+                    {canManageSubjects && (
                       <td className="py-3 px-4 text-right">
                         {adminAccounts.length > 1 && (
                           <button
@@ -1921,7 +1950,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 Register teachers with their phone (07.../01...) and National/Staff ID. Class teachers represent full grades; subject teachers assess registered learning areas.
               </p>
             </div>
-            {canManageSubjectsAndGrades ? (
+            {canManageSubjects ? (
               <button
                 onClick={handleOpenAddTeacher}
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
@@ -1955,10 +1984,10 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   <th className="py-2.5 px-4">Teacher Name</th>
                   <th className="py-2.5 px-3">Role Type</th>
                   <th className="py-2.5 px-3">Registered Phone (Login)</th>
-                  {canManageSubjectsAndGrades && <th className="py-2.5 px-3">Staff / National ID (Password)</th>}
+                  {canManageSubjects && <th className="py-2.5 px-3">Staff / National ID (Password)</th>}
                   <th className="py-2.5 px-3">Assigned Grade / Subjects</th>
                   <th className="py-2.5 px-3">Department</th>
-                  {canManageSubjectsAndGrades && <th className="py-2.5 px-4 text-right">Actions</th>}
+                  {canManageSubjects && <th className="py-2.5 px-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -2000,7 +2029,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                         })()}
                       </td>
                       <td className="py-3 px-3 font-mono font-medium text-slate-800">{t.phone}</td>
-                      {canManageSubjectsAndGrades && (
+                      {canManageSubjects && (
                         <td className="py-3 px-3 font-mono text-slate-700">
                           <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                             {t.nationalOrStaffId}
@@ -2017,7 +2046,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-3 px-3 text-slate-600">{t.department}</td>
-                      {canManageSubjectsAndGrades && (
+                      {canManageSubjects && (
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button
@@ -2053,7 +2082,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
       {/* ============================= */}
       {/* TAB 4: GRADES (GRADE 1 TO 9)                             */}
       {/* ============================= */}
-      {activeTab === 'grades' && (
+      {activeTab === 'grades' && canAccessGradesTab && (
         <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5 text-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
@@ -2062,7 +2091,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 Kenyan CBC 3-tier structure: Lower Primary (Grades 1-3), Upper Primary (Grades 4-6), and Junior Secondary School (Grades 7-9).
               </p>
             </div>
-            {canManageSubjectsAndGrades ? (
+            {canManageSubjects ? (
               <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
                 <button
                   onClick={handleEnsureAllGrades}
@@ -2124,7 +2153,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                         </span>
                         <h3 className="text-base font-bold text-slate-900 mt-1">{g.name}</h3>
                       </div>
-                      {canManageSubjectsAndGrades && (
+                      {canManageSubjects && (
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => handleOpenEditGrade(g)}
@@ -2182,7 +2211,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                 Official learning areas for Junior School (Grades 7-9), Upper Primary (Grades 4-6), and Lower Primary (Grades 1-3).
               </p>
             </div>
-            {canManageSubjectsAndGrades ? (
+            {canManageSubjects ? (
               <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
                 <button
                   onClick={handleEnsureStandardSubjects}
@@ -2264,7 +2293,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   <th className="py-2.5 px-3">Applicable Grades</th>
                   <th className="py-2.5 px-3">Assigned Lead Teacher</th>
                   <th className="py-2.5 px-3">Core Learning Outcomes</th>
-                  {canManageSubjectsAndGrades && <th className="py-2.5 px-4 text-right">Actions</th>}
+                  {canManageSubjects && <th className="py-2.5 px-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -2310,7 +2339,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                       <td className="py-3 px-3 text-slate-600 max-w-xs truncate">
                         {sub.description || 'CBC Core curriculum study area.'}
                       </td>
-                      {canManageSubjectsAndGrades && (
+                      {canManageSubjects && (
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button
