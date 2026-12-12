@@ -195,6 +195,10 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
           currentUser?.id === `session-teacher-${t.id}` ||
           (t.name || '').trim().toLowerCase() === (currentUser?.name || '').trim().toLowerCase()
       );
+      const effectiveRoleStr = `${currentUser?.adminDesignation || ""} ${currentUser?.teacherType || ""} ${currentUser?.department || ""} ${matchedT?.teacherType || ""} ${matchedT?.department || ""}`.toLowerCase();
+      if (/registry|secretary|\bhoi\b|deputy|senior_teacher|exam_council|bursar|guidance/.test(effectiveRoleStr)) {
+        return learners;
+      }
       const subjectGradesMap = matchedT?.subjectGrades || {};
       const subjectTaughtGrades = Array.from(
         new Set(Object.values(subjectGradesMap).flat().filter(Boolean))
