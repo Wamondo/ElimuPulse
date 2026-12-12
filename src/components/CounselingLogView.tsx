@@ -73,13 +73,20 @@ export const CounselingLogView: React.FC = () => {
     activeDesignation === 'hoi' ||
     Boolean(currentUser?.isOwner);
 
+  const isClassTeacher =
+    currentUser?.teacherType === 'class_teacher' ||
+    activeDesignation === 'class_teacher';
+
+  const classTeacherGrade = (currentUser?.teacherGrade || '').trim();
+
   const isAuthorized =
     Boolean(currentUser?.isOwner) ||
     activeDesignation === 'hoi' ||
     isDeputyHoi ||
     isRegistryClerk ||
     activeDesignation === 'guidance_counseling' ||
-    currentUser?.teacherType === 'guidance_counseling';
+    currentUser?.teacherType === 'guidance_counseling' ||
+    isClassTeacher;
 
   const assignedWing =
     currentUser?.wing === 'Primary'
@@ -94,10 +101,13 @@ export const CounselingLogView: React.FC = () => {
   };
 
   const scopedLearners = useMemo(() => {
+    if (isClassTeacher && classTeacherGrade) {
+      return learners.filter((l) => (l.grade || '').toLowerCase() === classTeacherGrade.toLowerCase());
+    }
     if (assignedWing === 'Primary') return learners.filter((l) => !isLearnerJunior(l.grade));
     if (assignedWing === 'Junior') return learners.filter((l) => isLearnerJunior(l.grade));
     return learners;
-  }, [learners, assignedWing]);
+  }, [learners, assignedWing, isClassTeacher, classTeacherGrade]);
 
   const [cases, setCases] = useState<CounselingCaseRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -163,6 +173,10 @@ export const CounselingLogView: React.FC = () => {
 
   const visibleCases = useMemo(() => {
     return cases.filter((c) => {
+      if (isClassTeacher && classTeacherGrade) {
+        if ((c.learnerGrade || '').toLowerCase() !== classTeacherGrade.toLowerCase()) return false;
+        if (c.sensitivityLevel === 'High Sensitivity (HOI Escalated)' && c.recordedBy !== currentUser?.name) return false;
+      }
       if (isRegistryClerk && !currentUser?.isOwner && activeDesignation !== 'hoi') {
         if (c.category !== 'Attendance & Home Follow-up') return false;
       }
