@@ -156,12 +156,19 @@ export const Navbar: React.FC<NavbarProps> = ({
         (matchedRegTeacher?.registeredSubjects && matchedRegTeacher.registeredSubjects[0]) ||
         (currentUser.registeredSubjects && currentUser.registeredSubjects[0]) ||
         'Teaching Staff';
+      const isSeniorTeacher =
+        currentUser.adminDesignation === 'senior_teacher' ||
+        matchedRegTeacher?.teacherType === 'senior_teacher' ||
+        currentUser.teacherType === 'senior_teacher' ||
+        /senior teacher/i.test(dept);
       const isClassTeacher =
         matchedRegTeacher?.teacherType === 'class_teacher' ||
         currentUser.teacherType === 'class_teacher' ||
         Boolean(matchedRegTeacher?.assignedGrade || currentUser.teacherGrade);
       const assignedGrade = matchedRegTeacher?.assignedGrade || currentUser.teacherGrade || '';
-      const designation = isClassTeacher
+      const designation = isSeniorTeacher
+        ? `Senior Teacher (C4/C5)${assignedGrade ? ` · ${assignedGrade}` : ''}`
+        : isClassTeacher
         ? `Class Teacher${assignedGrade ? ` · ${assignedGrade}` : ''}`
         : 'Subject Teacher';
       return { department: dept, designation };

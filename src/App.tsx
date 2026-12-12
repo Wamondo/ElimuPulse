@@ -345,6 +345,7 @@ const MainLayout: React.FC = () => {
                       { id: 'timetable', label: 'Wing Timetable & Load', desc: 'Monitor weekly lesson distribution & TSC teacher workload', icon: CalendarCheck, color: 'emerald' },
                       { id: 'learners', label: 'Learners & Streams', desc: 'View learner enrollment across assigned wing streams', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance Overview', desc: 'Track daily class attendance & term participation', icon: CalendarCheck, color: 'teal' },
+                      { id: 'reports', label: 'Wing Academic Analysis', desc: 'Review wing mean scores, CBC rubric distributions & subject performance trends', icon: BarChart3, color: 'slate' },
                     ]
                   : activeDesignation === 'exam_council'
                   ? [
