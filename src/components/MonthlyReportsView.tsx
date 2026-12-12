@@ -46,6 +46,11 @@ export const MonthlyReportsView: React.FC = () => {
   );
 
   const [activeReportTab, setActiveReportTab] = useState<'operations' | 'signatures'>('operations');
+  const canConfigureSignatures = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === "admin" ||
+    ["hoi", "owner"].includes(String(currentUser?.ownerDesignation || currentUser?.adminDesignation || ""))
+  );
   const isExamCouncilUser = Boolean(
     !canViewFinance &&
     ['exam_council', 'exam_officer', 'exams_officer'].includes(
@@ -242,43 +247,79 @@ export const MonthlyReportsView: React.FC = () => {
     window.print();
   };
 
-  // Real Academic Cohort, Subject Ranking & 8-Tier Rubric Distribution Analytics
+  // Real Academic Cohort, Subject Ranking, 8-Tier Distribution, Merit/Watchlist, Assessment Cycles & Gender/Wing Parity
+  const activeScoreCards = React.useMemo(
+    () => scoreCards.filter((sc) => !sc.isExamAbsent && ((sc.subjects && sc.subjects.length > 0) || Number(sc.averageScore) > 0)),
+    [scoreCards]
+  );
+
+  const liveAvgSchoolScore = React.useMemo(() => {
+    if (activeScoreCards.length === 0) return 0;
+    return activeScoreCards.reduce((acc, sc) => {
+      const sList = sc.subjects || [];
+      const cardMean = Number(sc.averageScore) > 0
+        ? Number(sc.averageScore)
+        : sList.length > 0
+          ? sList.reduce((s, item) => s + (Number((item as any).totalScore ?? (item as any).score) || 0), 0) / sList.length
+          : 0;
+      return acc + cardMean;
+    }, 0) / activeScoreCards.length;
+  }, [activeScoreCards]);
+
+  const liveAvgSchoolPoints = React.useMemo(() => {
+    if (activeScoreCards.length === 0) return 0;
+    return activeScoreCards.reduce((acc, sc) => {
+      if (Number(sc.gpa) > 0) return acc + Number(sc.gpa);
+      const sList = sc.subjects || [];
+      const cardMean = sList.length > 0
+        ? sList.reduce((s, item) => s + (Number((item as any).totalScore ?? (item as any).score) || 0), 0) / sList.length
+        : 0;
+      return acc + calculateCompetencyGrade(cardMean).points;
+    }, 0) / activeScoreCards.length;
+  }, [activeScoreCards]);
+
+  const liveOverallSchoolCompetency = calculateCompetencyGrade(liveAvgSchoolScore);
+
   const academicCohortStats = React.useMemo(() => {
     return grades.map((grade) => {
       const gradeLearners = learners.filter((l) => l.grade === grade);
       const learnerIds = new Set(gradeLearners.map((l) => l.id));
-      const gradeCards = scoreCards.filter((sc) => learnerIds.has(sc.learnerId));
-      const allScores = gradeCards.flatMap((sc) => sc.subjects || []);
-      const avgPct = allScores.length > 0
-        ? allScores.reduce((sum, s) => sum + (Number(s.score) || 0), 0) / allScores.length
+      const gradeCards = activeScoreCards.filter((sc) => learnerIds.has(sc.learnerId));
+      const cardMeans = gradeCards.map((sc) => {
+        const sList = sc.subjects || [];
+        return Number(sc.averageScore) > 0
+          ? Number(sc.averageScore)
+          : sList.length > 0
+            ? sList.reduce((sum, s) => sum + (Number((s as any).totalScore ?? (s as any).score) || 0), 0) / sList.length
+            : 0;
+      });
+      const avgPct = cardMeans.length > 0
+        ? cardMeans.reduce((sum, v) => sum + v, 0) / cardMeans.length
         : 0;
       const comp = calculateCompetencyGrade(avgPct);
-      const masteryCount = gradeCards.filter((sc) => {
-        const sList = sc.subjects || [];
-        if (sList.length === 0) return false;
-        const mean = sList.reduce((a, b) => a + (Number(b.score) || 0), 0) / sList.length;
-        return mean >= 41; // ME2 and above
-      }).length;
-      const masteryRate = gradeCards.length > 0 ? Math.round((masteryCount / gradeCards.length) * 100) : 0;
+      const masteryCount = cardMeans.filter((m) => m >= 41).length;
+      const masteryRate = cardMeans.length > 0 ? Math.round((masteryCount / cardMeans.length) * 100) : 0;
       return {
         grade,
         candidateCount: gradeLearners.length,
         assessedCount: gradeCards.length,
+        pendingCount: Math.max(0, gradeLearners.length - gradeCards.length),
         avgPct,
-        rubricGrade: allScores.length > 0 ? comp.grade : 'N/A',
-        rubricPoints: allScores.length > 0 ? comp.points : 0,
+        rubricGrade: cardMeans.length > 0 ? comp.grade : 'N/A',
+        rubricPoints: cardMeans.length > 0 ? comp.points : 0,
         masteryRate,
       };
     });
-  }, [grades, learners, scoreCards]);
+  }, [grades, learners, activeScoreCards]);
 
   const subjectRankingStats = React.useMemo(() => {
     const map = new Map<string, { subject: string; total: number; count: number }>();
-    scoreCards.forEach((sc) => {
-      (sc.subjects || []).forEach((sub) => {
+    activeScoreCards.forEach((sc) => {
+      (sc.subjects || []).forEach((sub: any) => {
         const name = sub.subjectName || sub.name || 'Learning Area';
+        const val = Number(sub.totalScore ?? sub.score) || 0;
         const prev = map.get(name) || { subject: name, total: 0, count: 0 };
-        prev.total += Number(sub.score) || 0;
+        prev.total += val;
         prev.count += 1;
         map.set(name, prev);
       });
@@ -296,16 +337,17 @@ export const MonthlyReportsView: React.FC = () => {
         };
       })
       .sort((a, b) => b.meanPct - a.meanPct);
-  }, [scoreCards]);
+  }, [activeScoreCards]);
 
   const rubricDistributionStats = React.useMemo(() => {
     const counts: Record<string, number> = {
       EE1: 0, EE2: 0, ME1: 0, ME2: 0, AE1: 0, AE2: 0, BE1: 0, BE2: 0,
     };
     let totalEntries = 0;
-    scoreCards.forEach((sc) => {
-      (sc.subjects || []).forEach((sub) => {
-        const g = sub.competencyGrade || calculateCompetencyGrade(Number(sub.score) || 0).grade;
+    activeScoreCards.forEach((sc) => {
+      (sc.subjects || []).forEach((sub: any) => {
+        const val = Number(sub.totalScore ?? sub.score) || 0;
+        const g = sub.letterGrade || sub.competencyGrade || calculateCompetencyGrade(val).grade;
         if (counts[g] !== undefined) {
           counts[g] += 1;
           totalEntries += 1;
@@ -317,7 +359,90 @@ export const MonthlyReportsView: React.FC = () => {
       const pct = totalEntries > 0 ? Math.round((count / totalEntries) * 100) : 0;
       return { ...scale, count, pct, totalEntries };
     });
-  }, [scoreCards]);
+  }, [activeScoreCards]);
+
+  const learnerPerformanceLeaderboard = React.useMemo(() => {
+    return activeScoreCards
+      .map((sc) => {
+        const learner = learners.find((l) => l.id === sc.learnerId);
+        const sList = sc.subjects || [];
+        const meanPct = Number(sc.averageScore) > 0
+          ? Number(sc.averageScore)
+          : sList.length > 0
+            ? sList.reduce((sum, s: any) => sum + (Number(s.totalScore ?? s.score) || 0), 0) / sList.length
+            : 0;
+        const comp = calculateCompetencyGrade(meanPct);
+        const weakSubjects = sList
+          .filter((s: any) => (Number(s.totalScore ?? s.score) || 0) < 50)
+          .map((s: any) => `${s.subjectName || s.name} (${Number(s.totalScore ?? s.score) || 0}%)`);
+        return {
+          learnerId: sc.learnerId,
+          name: learner ? `${learner.firstName} ${learner.lastName}` : sc.learnerId,
+          admissionNo: learner?.studentId || '—',
+          grade: learner?.grade || '—',
+          gender: learner?.gender || '—',
+          meanPct,
+          rubricGrade: comp.grade,
+          rubricPoints: Number(sc.gpa) > 0 ? Number(sc.gpa) : comp.points,
+          weakSubjects,
+        };
+      })
+      .sort((a, b) => b.meanPct - a.meanPct);
+  }, [activeScoreCards, learners]);
+
+  const examCycleProgression = React.useMemo(() => {
+    let t1Sum = 0, t1Count = 0;
+    let t2Sum = 0, t2Count = 0;
+    let t3Sum = 0, t3Count = 0;
+    activeScoreCards.forEach((sc) => {
+      (sc.subjects || []).forEach((sub: any) => {
+        if (typeof sub.test1 === 'number' && sub.test1 > 0) {
+          const max1 = Number(sub.test1Max) || 100;
+          t1Sum += (sub.test1 / max1) * 100;
+          t1Count += 1;
+        }
+        if (typeof sub.test2 === 'number' && sub.test2 > 0) {
+          const max2 = Number(sub.test2Max) || 100;
+          t2Sum += (sub.test2 / max2) * 100;
+          t2Count += 1;
+        }
+        if (typeof sub.test3 === 'number' && sub.test3 > 0) {
+          const max3 = Number(sub.test3Max) || 100;
+          t3Sum += (sub.test3 / max3) * 100;
+          t3Count += 1;
+        }
+      });
+    });
+    return [
+      { label: 'Opener / Continuous Assessment (Test 1)', avg: t1Count > 0 ? t1Sum / t1Count : 0, entries: t1Count },
+      { label: 'Mid-Term Evaluation (Test 2)', avg: t2Count > 0 ? t2Sum / t2Count : 0, entries: t2Count },
+      { label: 'End-of-Term Summative Exam (Test 3)', avg: t3Count > 0 ? t3Sum / t3Count : 0, entries: t3Count },
+    ];
+  }, [activeScoreCards]);
+
+  const genderParityStats = React.useMemo(() => {
+    const groups = [
+      { label: 'Male Candidates (Boys)', matcher: (g: string) => ['m', 'male', 'boy'].includes(g.toLowerCase()) },
+      { label: 'Female Candidates (Girls)', matcher: (g: string) => ['f', 'female', 'girl'].includes(g.toLowerCase()) },
+    ];
+    return groups.map((grp) => {
+      const cohortLearners = learners.filter((l) => grp.matcher(String(l.gender || '')));
+      const ids = new Set(cohortLearners.map((l) => l.id));
+      const cards = activeScoreCards.filter((sc) => ids.has(sc.learnerId));
+      const means = cards.map((sc) => Number(sc.averageScore) || 0);
+      const avgPct = means.length > 0 ? means.reduce((a, b) => a + b, 0) / means.length : 0;
+      const comp = calculateCompetencyGrade(avgPct);
+      const masteryRate = means.length > 0 ? Math.round((means.filter((m) => m >= 41).length / means.length) * 100) : 0;
+      return {
+        label: grp.label,
+        enrolled: cohortLearners.length,
+        assessed: cards.length,
+        avgPct,
+        rubricGrade: means.length > 0 ? comp.grade : 'N/A',
+        masteryRate,
+      };
+    });
+  }, [learners, activeScoreCards]);
 
   return (
     <div className="space-y-6">
@@ -553,13 +678,13 @@ export const MonthlyReportsView: React.FC = () => {
           <div className="bg-white p-5 rounded-xl border border-slate-200">
             <span className="text-xs text-slate-500 block mb-1">Mean Academic Performance</span>
             <div className="text-2xl font-bold font-mono text-indigo-700 tabular-nums flex items-baseline gap-1.5">
-              <span>{avgSchoolScore.toFixed(1)}%</span>
+              <span>{liveAvgSchoolScore.toFixed(1)}%</span>
               <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200">
-                {overallSchoolCompetency.grade}
+                {liveOverallSchoolCompetency.grade}
               </span>
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Mean Points: <span className="font-mono font-bold text-slate-800">{avgSchoolPoints.toFixed(2)} / 8.0</span> ({overallSchoolCompetency.label})
+              Mean Points: <span className="font-mono font-bold text-slate-800">{liveAvgSchoolPoints.toFixed(2)} / 8.0</span> ({liveOverallSchoolCompetency.label})
             </p>
           </div>
 
@@ -804,6 +929,157 @@ export const MonthlyReportsView: React.FC = () => {
               </div>
             )}
           </div>
+
+          {/* PANEL A: Exam Assessment Cycle Progression (Test 1 -> Test 2 -> Test 3) */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs lg:col-span-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Assessment Cycle Progression (Test 1 → Test 2 → Test 3)
+                </h3>
+                <p className="text-slate-500">
+                  Normalized institutional mean progression from Opener CATs through Mid-Term to End-Term Summative
+                </p>
+              </div>
+              <span className="font-mono text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200 font-bold">
+                VALUE-ADDED TREND
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {examCycleProgression.map((cyc) => {
+                const comp = calculateCompetencyGrade(cyc.avg);
+                return (
+                  <div key={cyc.label} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-700 block">{cyc.label}</span>
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-xl font-black text-slate-900 font-mono">
+                        {cyc.entries > 0 ? `${cyc.avg.toFixed(1)}%` : '—'}
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-indigo-700">
+                        {cyc.entries > 0 ? `${comp.grade} (${cyc.entries} entries)` : 'No entries'}
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div className="h-full bg-indigo-600 rounded-full" style={{ width: `${Math.min(100, Math.round(cyc.avg))}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* PANEL B: Top Performers Merit Roll & At-Risk Academic Intervention Watchlist */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4 text-xs lg:col-span-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Merit Roll (Top Performers) &amp; Academic Intervention Watchlist
+                </h3>
+                <p className="text-slate-500">
+                  Highest attaining candidates and learners requiring remedial support (&lt;50% or AE2/BE)
+                </p>
+              </div>
+              <span className="font-mono text-[10px] bg-amber-50 text-amber-800 px-2 py-0.5 rounded border border-amber-200 font-bold">
+                {learnerPerformanceLeaderboard.length} EVALUATED CANDIDATES
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Merit Roll */}
+              <div className="border border-emerald-200 bg-emerald-50/40 rounded-xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-emerald-900 text-xs">Top Performers Merit Roll</span>
+                  <span className="text-[10px] font-mono text-emerald-700 font-bold">TOP 5</span>
+                </div>
+                {learnerPerformanceLeaderboard.length === 0 ? (
+                  <p className="text-[11px] text-slate-500">No evaluated scorecards recorded yet.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {learnerPerformanceLeaderboard.slice(0, 5).map((st, idx) => (
+                      <div key={st.learnerId} className="bg-white rounded-lg p-2.5 border border-emerald-200/80 flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono font-bold text-emerald-700 mr-1.5">#{idx + 1}</span>
+                          <span className="font-bold text-slate-900">{st.name}</span>
+                          <span className="text-[10px] text-slate-500 block">{st.grade} · Adm: {st.admissionNo}</span>
+                        </div>
+                        <div className="text-right font-mono">
+                          <span className="font-black text-slate-900 block">{st.meanPct.toFixed(1)}%</span>
+                          <span className="text-[10px] font-bold text-emerald-700">{st.rubricGrade} ({st.rubricPoints.toFixed(2)}/8)</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* At-Risk Intervention Watchlist */}
+              <div className="border border-rose-200 bg-rose-50/40 rounded-xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-rose-900 text-xs">Academic Intervention Watchlist (&lt;50%)</span>
+                  <span className="text-[10px] font-mono text-rose-700 font-bold">
+                    {learnerPerformanceLeaderboard.filter((s) => s.meanPct < 50).length} FLAGGED
+                  </span>
+                </div>
+                {learnerPerformanceLeaderboard.filter((s) => s.meanPct < 50).length === 0 ? (
+                  <p className="text-[11px] text-emerald-800 bg-white rounded-lg p-2.5 border border-emerald-200">
+                    All evaluated candidates are currently scoring 50% and above (ME2–EE1).
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {learnerPerformanceLeaderboard.filter((s) => s.meanPct < 50).map((st) => (
+                      <div key={st.learnerId} className="bg-white rounded-lg p-2.5 border border-rose-200 flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-slate-900">{st.name}</span>
+                          <span className="text-[10px] text-slate-500 block">
+                            {st.grade}{st.weakSubjects.length > 0 ? ` · Focus: ${st.weakSubjects.slice(0, 2).join(', ')}` : ''}
+                          </span>
+                        </div>
+                        <div className="text-right font-mono">
+                          <span className="font-black text-rose-700 block">{st.meanPct.toFixed(1)}%</span>
+                          <span className="text-[10px] font-bold text-rose-600">{st.rubricGrade}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* PANEL C: Gender Parity & Marks Submission Completeness Audit */}
+          <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs lg:col-span-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Gender Parity &amp; Marks Submission Completeness Audit
+                </h3>
+                <p className="text-slate-500">
+                  Male vs. Female candidate attainment and scorecard submission readiness across enrolled learners
+                </p>
+              </div>
+              <span className="font-mono text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200 font-bold">
+                {activeScoreCards.length} / {learners.length} CANDIDATES ASSESSED
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {genderParityStats.map((g) => (
+                <div key={g.label} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <span className="font-bold text-slate-900 block">{g.label}</span>
+                    <span className="text-[11px] text-slate-500">
+                      Enrolled: {g.enrolled} · Assessed: {g.assessed} · Mastery (ME2+): {g.assessed > 0 ? `${g.masteryRate}%` : '—'}
+                    </span>
+                  </div>
+                  <div className="text-right font-mono">
+                    <span className="text-base font-black text-indigo-700 block">
+                      {g.assessed > 0 ? `${g.avgPct.toFixed(1)}%` : '—'}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-600">{g.rubricGrade}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* Executive Sign-off Footer with Authenticated Digital Signatures & Seal */}
@@ -819,12 +1095,14 @@ export const MonthlyReportsView: React.FC = () => {
               <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-bold">
                 ✓ ALL SIGNATURES RATIFIED
               </span>
-              <button
-                onClick={() => setActiveReportTab('signatures')}
-                className="text-xs font-semibold text-indigo-700 hover:text-indigo-800 no-print cursor-pointer"
-              >
-                Configure Signatures →
-              </button>
+              {canConfigureSignatures && (
+                <button
+                  onClick={() => setActiveReportTab('signatures')}
+                  className="text-xs font-semibold text-indigo-700 hover:text-indigo-800 no-print cursor-pointer"
+                >
+                  Configure Signatures →
+                </button>
+              )}
             </div>
           </div>
 
