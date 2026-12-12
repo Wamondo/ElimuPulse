@@ -95,8 +95,19 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
     });
   }, [currentUser, configuredGrades]);
 
-  // Only Owner, Admins, and Class Teachers (not plain subject teachers) can manage learner edit/delete
-  const canManageLearnerRecords = isHoiOrAdminOrOwner || isClassTeacher;
+  const isRegistryClerk = React.useMemo(() => {
+    if (!currentUser) return false;
+    const matchedT = teachers.find(
+      (t) =>
+        currentUser.id === `session-teacher-${t.id}` ||
+        (t.name || "").trim().toLowerCase() === (currentUser.name || "").trim().toLowerCase()
+    );
+    const roleStr = `${currentUser.adminDesignation || ""} ${currentUser.ownerDesignation || ""} ${currentUser.teacherType || ""} ${currentUser.department || ""} ${matchedT?.teacherType || ""} ${matchedT?.department || ""}`.toLowerCase();
+    return /registry|secretary/.test(roleStr);
+  }, [currentUser, teachers]);
+
+  // Exclusively School Secretary / Registry Clerk (and App Owner) can enroll, bulk onboard, edit, and delete learners
+  const canManageLearnerRecords = Boolean(isOwner || currentUser?.isOwner || isRegistryClerk);
 
   const handleLearnerDeleteClick = async (learner: LearnerRecord) => {
     const learnerAny = learner as LearnerRecord & { pendingHoiDeletion?: boolean };
@@ -107,7 +118,7 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
       return;
     }
 
-    if (isHoiOrAdminOrOwner) {
+    if (canManageLearnerRecords) {
       if (window.confirm(`Delete ${learner.firstName} ${learner.lastName} (${learner.studentId}) permanently?`)) {
         await deleteLearner(learner.id);
       }
@@ -701,7 +712,7 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
                 <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                     <Shield className="w-3 h-3 text-indigo-500" />
-                    {isHoiOrAdminOrOwner ? 'Owner / Admin' : 'Class Teacher'}
+                    {isRegistryClerk ? 'Registry Clerk' : 'App Owner'}
                   </span>
                   <div className="flex items-center gap-2">
                     <button
