@@ -3363,6 +3363,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ACADEMIC_INTELLIGENCE_DASHBOARD_P3 */}
       {(() => {
+  const _u = currentUser as Record<string, unknown> | null;
+  const _s = `${_u?.role || ''} ${_u?.department || ''} ${_u?.teacherType || ''} ${_u?.adminDesignation || ''} ${_u?.ownerDesignation || ''}`.toLowerCase();
+  return /bursar|account/.test(_s) && !isOwner;
+})() ? (
+        <div className="bg-white rounded-xl border border-emerald-200 p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <span>Bursary &amp; Tuition Cashflow Summary</span>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Finance &amp; Accounts Desk
+                </span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Term 2 tuition billing, M-Pesa/bank collections, and fee arrears tracking. Academic exam intelligence is restricted to teaching staff.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => onNavigate && onNavigate('fees')}
+                className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 cursor-pointer"
+              >
+                Record Fee Payment
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate && onNavigate('reports')}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200 cursor-pointer"
+              >
+                Financial Audit Report
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <span className="text-slate-500 block mb-1">Enrolled Fee Accounts</span>
+              <span className="text-xl font-bold font-mono text-slate-900">{(learners || []).length} Learners</span>
+            </div>
+            <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200">
+              <span className="text-emerald-800 block mb-1">Active Billing Term</span>
+              <span className="text-xl font-bold font-mono text-emerald-900">Term 2 · 2026</span>
+            </div>
+            <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200">
+              <span className="text-amber-800 block mb-1">Clearance &amp; Receipting</span>
+              <span className="text-sm font-bold text-amber-950">M-Pesa · Bank · Cash Ready</span>
+            </div>
+          </div>
+        </div>
+      ) : (() => {
         // Merge saved scoreCards with live broadsheet baseline evaluations for enrolled learners
         const mergedCards = (learners || []).map((l) => {
           const saved = (scoreCards || []).find((sc) => sc.learnerId === l.id);

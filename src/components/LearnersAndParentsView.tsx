@@ -107,7 +107,19 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
   }, [currentUser, teachers]);
 
   // Exclusively School Secretary / Registry Clerk (and App Owner) can enroll, bulk onboard, edit, and delete learners
+  const isBursarUser = React.useMemo(() => {
+    if (!currentUser || isOwner) return false;
+    const matchedT = teachers.find(
+      (t) =>
+        currentUser.id === `session-teacher-${t.id}` ||
+        (t.name || '').trim().toLowerCase() === (currentUser.name || '').trim().toLowerCase()
+    );
+    const roleStr = `${currentUser.role || ''} ${currentUser.department || ''} ${currentUser.teacherType || ''} ${currentUser.adminDesignation || ''} ${currentUser.ownerDesignation || ''} ${matchedT?.department || ''} ${matchedT?.teacherType || ''}`.toLowerCase();
+    return /bursar|account/.test(roleStr);
+  }, [currentUser, isOwner, teachers]);
+
   const canViewFeeBalances = Boolean(
+    isBursarUser ||
     isOwner ||
       currentUser?.role === 'bursar' ||
       ['hoi', 'deputy_hoi', 'bursar', 'registry_clerk', 'owner'].includes(
@@ -649,7 +661,7 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
                           title="Call, SMS, WhatsApp, Email parent directly or send learner's score performance summary"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
-                          <span>Contact Parent / Send Scores</span>
+                          <span>{isBursarUser ? 'Contact Parent / Fee Reminder' : 'Contact Parent / Send Scores'}</span>
                         </button>
                       </div>
                     )}
@@ -675,19 +687,38 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
                   </div>
                 )}
 
-                <div className="text-right">
-                  <span className="text-[10px] text-slate-400 uppercase font-medium">Attendance</span>
-                  <p className="font-bold text-slate-800 tabular-nums">
-                    {attendancePercent.toFixed(0)}%
-                  </p>
-                </div>
+                {isBursarUser ? (
+                  <>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 uppercase font-medium">Total Billed</span>
+                      <p className="font-mono font-bold text-slate-800 tabular-nums">
+                        Ksh {fee ? fee.totalBilled.toLocaleString() : '0'}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 uppercase font-medium">Amount Paid</span>
+                      <p className="font-mono font-bold text-emerald-700 tabular-nums">
+                        Ksh {fee ? fee.totalPaid.toLocaleString() : '0'}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 uppercase font-medium">Attendance</span>
+                      <p className="font-bold text-slate-800 tabular-nums">
+                        {attendancePercent.toFixed(0)}%
+                      </p>
+                    </div>
 
-                <div className="text-right">
-                  <span className="text-[10px] text-slate-400 uppercase font-medium">Rubric Pts</span>
-                  <p className="font-mono font-bold text-indigo-700 tabular-nums">
-                    {scoreCard ? `${scoreCard.gpa.toFixed(2)}/8` : '7.50/8'}
-                  </p>
-                </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 uppercase font-medium">Rubric Pts</span>
+                      <p className="font-mono font-bold text-indigo-700 tabular-nums">
+                        {scoreCard ? `${scoreCard.gpa.toFixed(2)}/8` : '7.50/8'}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               {(learner as LearnerRecord & { pendingHoiDeletion?: boolean }).pendingHoiDeletion && (
