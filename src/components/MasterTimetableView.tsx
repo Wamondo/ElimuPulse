@@ -400,6 +400,8 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
   const teacherLoads = useMemo(() => {
     const map: Record<string, { teacherId: string; name: string; count: number }> = {};
     teachers.forEach((t) => {
+      const roleStr = `${t.department || ''} ${t.teacherType || ''} ${t.role || ''}`.toLowerCase();
+      if (/bursar|account|registry|secretary|clerk|support|non[-_ ]?teaching/.test(roleStr)) return;
       map[t.id] = { teacherId: t.id, name: t.name, count: 0 };
     });
     timetableSlots.forEach((slot) => {
@@ -1596,64 +1598,6 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
           })}
         </div>
       </div>
-      {myTeacherProfile && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-extrabold text-slate-900">
-                My Taught Subjects &amp; Personal Teaching Schedule ({myTeacherProfile.name})
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Registered Learning Areas:{' '}
-                <strong className="text-slate-800">
-                  {(myTeacherProfile.registeredSubjects || []).join(', ') || 'None assigned yet'}
-                </strong>
-                {myTeacherProfile.subjectGrades && Object.keys(myTeacherProfile.subjectGrades).length > 0 && (
-                  <span>
-                    {' · '}
-                    {Object.entries(myTeacherProfile.subjectGrades)
-                      .filter(([, gs]) => Array.isArray(gs) && gs.length > 0)
-                      .map(([sub, gs]) => `${sub} (${gs.join(', ')})`)
-                      .join(' · ')}
-                  </span>
-                )}
-              </p>
-            </div>
-            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 self-start">
-              {myTaughtSlots.length} Weekly Lessons Assigned
-            </span>
-          </div>
-
-          {myTaughtSlots.length === 0 ? (
-            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
-              No subject lessons have been scheduled on your personal timetable yet.
-            </p>
-          ) : (
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-900 text-white">
-                    <th className="py-2 px-3">Day</th>
-                    <th className="py-2 px-3">Lesson / Time</th>
-                    <th className="py-2 px-3">Class / Grade</th>
-                    <th className="py-2 px-3">Learning Area Taught</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {myTaughtSlots.map((slot) => (
-                    <tr key={slot.id} className="hover:bg-slate-50">
-                      <td className="py-2 px-3 font-bold text-slate-800">{slot.day}</td>
-                      <td className="py-2 px-3 text-slate-600">Lesson {slot.lessonNumber} · {slot.timeRange}</td>
-                      <td className="py-2 px-3 font-semibold text-indigo-700">{slot.grade}</td>
-                      <td className="py-2 px-3 font-bold text-slate-900">{slot.subjectName}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 };
