@@ -318,3 +318,199 @@ export function calculateScoreCardVisualTrends(
   };
 }
 
+
+
+export type ExamCycleFilter = 'overall' | 'opener' | 'midterm' | 'endterm';
+
+export interface SubjectZScoreDetail {
+  subjectName: string;
+  rawMark: number;
+  cohortMean: number;
+  cohortStdDev: number;
+  zScore: number;
+}
+
+export interface PathwayScoreRanking {
+  pathway: 'STEM' | 'Social Sciences' | 'Arts & Sports Science';
+  index83: number;
+  zComposite: number;
+  keySubjects: string[];
+}
+
+export interface LearnerZScoreProfile {
+  learnerId: string;
+  studentId: string;
+  learnerName: string;
+  grade: string;
+  gender: string;
+  meanRawMark: number;
+  meanZScore: number;
+  subjectZScores: Record<string, SubjectZScoreDetail>;
+  pathwayRankings: PathwayScoreRanking[];
+  recommendedPathway: 'STEM' | 'Social Sciences' | 'Arts & Sports Science';
+  topZSubject?: SubjectZScoreDetail;
+}
+
+export interface SubjectCohortStat {
+  subjectName: string;
+  entries: number;
+  mean: number;
+  stdDev: number;
+}
+
+export function isJuniorSchoolGrade(gradeName: string): boolean {
+  return /grade\s*(7|8|9)\b/i.test(String(gradeName || ''));
+}
+
+export function computeJuniorSchoolZScoreAnalytics(
+  learners: Array<{ id: string; studentId?: string; firstName: string; lastName: string; grade: string; gender?: string }>,
+  scoreCards: Array<{ learnerId: string; term: string; subjects: Array<{ subjectName: string; openerScore?: number; midTermScore?: number; endTermScore?: number; totalScore: number }> }>,
+  selectedGrade: string,
+  selectedTerm: string,
+  examCycle: ExamCycleFilter = 'overall'
+): {
+  subjectStats: Record<string, SubjectCohortStat>;
+  learnerProfiles: LearnerZScoreProfile[];
+} {
+  const cohortLearners = learners.filter((l) => l.grade === selectedGrade);
+  const cardByLearner = new Map<string, (typeof scoreCards)[number]>();
+  scoreCards.forEach((sc) => {
+    if (!selectedTerm || sc.term === selectedTerm) {
+      cardByLearner.set(sc.learnerId, sc);
+    }
+  });
+
+  const extractMark = (subj: { openerScore?: number; midTermScore?: number; endTermScore?: number; totalScore: number }): number | null => {
+    if (examCycle === 'opener') return typeof subj.openerScore === 'number' && subj.openerScore > 0 ? subj.openerScore : null;
+    if (examCycle === 'midterm') return typeof subj.midTermScore === 'number' && subj.midTermScore > 0 ? subj.midTermScore : null;
+    if (examCycle === 'endterm') return typeof subj.endTermScore === 'number' && subj.endTermScore > 0 ? subj.endTermScore : null;
+    return typeof subj.totalScore === 'number' && subj.totalScore > 0 ? subj.totalScore : null;
+  };
+
+  const subjectMarksMap: Record<string, number[]> = {};
+  cohortLearners.forEach((l) => {
+    const sc = cardByLearner.get(l.id);
+    if (!sc || !Array.isArray(sc.subjects)) return;
+    sc.subjects.forEach((s) => {
+      const m = extractMark(s);
+      if (m !== null) {
+        if (!subjectMarksMap[s.subjectName]) subjectMarksMap[s.subjectName] = [];
+        subjectMarksMap[s.subjectName].push(m);
+      }
+    });
+  });
+
+  const subjectStats: Record<string, SubjectCohortStat> = {};
+  Object.entries(subjectMarksMap).forEach(([subjectName, marks]) => {
+    const n = marks.length;
+    const mean = n > 0 ? marks.reduce((a, b) => a + b, 0) / n : 0;
+    const variance = n > 1 ? marks.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0) / n : 0;
+    const rawStd = Math.sqrt(variance);
+    const stdDev = n >= 3 && rawStd >= 1.5 ? rawStd : 10;
+    subjectStats[subjectName] = { subjectName, entries: n, mean, stdDev };
+  });
+
+  const computeWeightedZ = (
+    zMap: Record<string, SubjectZScoreDetail>,
+    weights: Array<{ pattern: RegExp; weight: number }>
+  ): number => {
+    let weightedSum = 0;
+    let totalWeight = 0;
+    Object.values(zMap).forEach((detail) => {
+      const matched = weights.find((w) => w.pattern.test(detail.subjectName));
+      const w = matched ? matched.weight : 0.4;
+      weightedSum += detail.zScore * w;
+      totalWeight += w;
+    });
+    return totalWeight > 0 ? weightedSum / totalWeight : 0;
+  };
+
+  const learnerProfiles: LearnerZScoreProfile[] = cohortLearners.map((l) => {
+    const sc = cardByLearner.get(l.id);
+    const subjectZScores: Record<string, SubjectZScoreDetail> = {};
+    let rawSum = 0;
+    let zSum = 0;
+    let count = 0;
+
+    if (sc && Array.isArray(sc.subjects)) {
+      sc.subjects.forEach((s) => {
+        const rawMark = extractMark(s);
+        const stat = subjectStats[s.subjectName];
+        if (rawMark !== null && stat) {
+          const zScore = Number(((rawMark - stat.mean) / stat.stdDev).toFixed(3));
+          subjectZScores[s.subjectName] = {
+            subjectName: s.subjectName,
+            rawMark,
+            cohortMean: Number(stat.mean.toFixed(1)),
+            cohortStdDev: Number(stat.stdDev.toFixed(2)),
+            zScore,
+          };
+          rawSum += rawMark;
+          zSum += zScore;
+          count++;
+        }
+      });
+    }
+
+    const stemZ = computeWeightedZ(subjectZScores, [
+      { pattern: /math/i, weight: 3.0 },
+      { pattern: /integrated\s*science|science/i, weight: 3.0 },
+      { pattern: /pre-?technical|computer|ict/i, weight: 2.5 },
+      { pattern: /agriculture/i, weight: 1.8 },
+    ]);
+
+    const socialZ = computeWeightedZ(subjectZScores, [
+      { pattern: /social\s*studies|history|geography/i, weight: 3.0 },
+      { pattern: /english/i, weight: 2.5 },
+      { pattern: /kiswahili|sign\s*language/i, weight: 2.2 },
+      { pattern: /cre|ire|hre|religious/i, weight: 2.2 },
+    ]);
+
+    const artsSportsZ = computeWeightedZ(subjectZScores, [
+      { pattern: /creative\s*arts|sports|music|art/i, weight: 3.5 },
+      { pattern: /english/i, weight: 2.0 },
+      { pattern: /kiswahili/i, weight: 2.0 },
+    ]);
+
+    const toIndex83 = (z: number) => Math.max(15, Math.min(83, Number((55 + z * 10.5).toFixed(2))));
+
+    const pathwayRankings: PathwayScoreRanking[] = [
+      {
+        pathway: 'STEM',
+        index83: toIndex83(stemZ),
+        zComposite: Number(stemZ.toFixed(2)),
+        keySubjects: ['Mathematics', 'Integrated Science', 'Pre-Technical Studies', 'Agriculture'],
+      },
+      {
+        pathway: 'Social Sciences',
+        index83: toIndex83(socialZ),
+        zComposite: Number(socialZ.toFixed(2)),
+        keySubjects: ['Social Studies', 'English', 'Kiswahili', 'CRE/IRE/HRE'],
+      },
+      {
+        pathway: 'Arts & Sports Science',
+        index83: toIndex83(artsSportsZ),
+        zComposite: Number(artsSportsZ.toFixed(2)),
+        keySubjects: ['Creative Arts & Sports', 'English', 'Kiswahili'],
+      },
+    ].sort((a, b) => b.index83 - a.index83);
+
+    const sortedZ = Object.values(subjectZScores).sort((a, b) => b.zScore - a.zScore);
+
+    return {
+      learnerId: l.id,
+      studentId: l.studentId || l.id,
+      learnerName: `${l.firstName} ${l.lastName}`.trim(),
+      grade: l.grade,
+      gender: l.gender || 'N/A',
+      meanRawMark: count > 0 ? Number((rawSum / count).toFixed(1)) : 0,
+      meanZScore: count > 0 ? Number((zSum / count).toFixed(2)) : 0,
+      subjectZScores,
+      pathwayRankings,
+      recommendedPathway: pathwayRankings[0]?.pathway || 'STEM',
+      topZSubject: sortedZ[0],
+    };
+  }).sort((a, b) => b.meanZScore - a.meanZScore);
+
+  return { subjectStats, learnerProfiles };
+}

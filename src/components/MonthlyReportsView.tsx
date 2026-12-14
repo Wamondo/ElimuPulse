@@ -40,12 +40,21 @@ export const MonthlyReportsView: React.FC = () => {
     currentUser,
   } = useApp();
 
+  const isBursarUser = Boolean(
+    !currentUser?.isOwner &&
+    (
+      currentUser?.role === "bursar" ||
+      currentUser?.adminDesignation === "bursar" ||
+      /bursar|accounts|finance/i.test(String(currentUser?.department || ""))
+    )
+  );
   const canViewFinance = Boolean(
     currentUser?.isOwner ||
-    currentUser?.role === "bursar" ||
+    isBursarUser ||
     (currentUser?.ownerDesignation || currentUser?.adminDesignation) === "hoi" ||
     (currentUser?.ownerDesignation || currentUser?.adminDesignation) === "bursar"
   );
+  const canViewAcademicAudit = !isBursarUser;
 
   const [activeReportTab, setActiveReportTab] = useState<'operations' | 'signatures'>('operations');
   const canConfigureSignatures = Boolean(
@@ -275,15 +284,19 @@ export const MonthlyReportsView: React.FC = () => {
               `"${fee?.status || 'pending'}"`,
             ]
           : []),
-        meanScore.toFixed(1),
-        `"${compGradeInfo.grade}"`,
-        compPoints.toFixed(2),
-        card ? card.classRank : 1,
-        card ? card.classSize : 28,
-        attRate.toFixed(1),
-        presentDays,
-        absentDays,
-        `"${(learner.emergencyMedicalNotes || 'None').replace(/"/g, '""')}"`,
+        ...(canViewAcademicAudit
+          ? [
+              meanScore.toFixed(1),
+              `"${compGradeInfo.grade}"`,
+              compPoints.toFixed(2),
+              card ? card.classRank : 1,
+              card ? card.classSize : 28,
+              attRate.toFixed(1),
+              presentDays,
+              absentDays,
+              `"${(learner.emergencyMedicalNotes || 'None').replace(/"/g, '""')}"`,
+            ]
+          : []),
         `"${timestamp}"`
       ].join(',');
     });
@@ -575,7 +588,7 @@ export const MonthlyReportsView: React.FC = () => {
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
             {activeReportTab === 'operations'
-              ? (canViewFinance ? 'Monthly School Operations & Financial Report' : 'Monthly Academic & Assessment Performance Report')
+              ? (isBursarUser ? 'Monthly Bursary & Financial Audit Report' : canViewFinance ? 'Monthly School Operations & Financial Report' : 'Monthly Academic & Assessment Performance Report')
               : 'Official Executive Digital Signatures & Seal Manager'}
           </h1>
           <p className="text-xs text-slate-600 mt-0.5">
@@ -640,7 +653,7 @@ export const MonthlyReportsView: React.FC = () => {
           }`}
         >
           <FileSpreadsheet className="w-4 h-4" />
-          <span>{canViewFinance ? 'School Operations & Financial Audit' : 'Academic & Operations Audit'}</span>
+          <span>{isBursarUser ? 'Bursary & Financial Audit' : canViewFinance ? 'School Operations & Financial Audit' : 'Academic & Operations Audit'}</span>
         </button>
 
         <button
@@ -793,6 +806,8 @@ export const MonthlyReportsView: React.FC = () => {
             </>
           )}
 
+          {canViewAcademicAudit && (
+          <>
           {/* 3. Academic School Competency Mean */}
           <div className="bg-white p-5 rounded-xl border border-slate-200">
             <span className="text-xs text-slate-500 block mb-1">Mean Academic Performance</span>
@@ -817,6 +832,8 @@ export const MonthlyReportsView: React.FC = () => {
               {presentCount} student presences recorded
             </p>
           </div>
+          </>
+          )}
         </div>
 
         {/* Grade Level Financial Breakdown Table (Bursar, HOI & Owner Only) */}
@@ -916,6 +933,8 @@ export const MonthlyReportsView: React.FC = () => {
 
           )}
 
+          {canViewAcademicAudit && (
+          <>
           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900">
@@ -1252,6 +1271,9 @@ export const MonthlyReportsView: React.FC = () => {
               ))}
             </div>
           </div>
+
+          </>
+          )}
         </div>
 
         {/* Executive Sign-off Footer with Authenticated Digital Signatures & Seal */}
