@@ -46,10 +46,15 @@ export const MonthlyReportsView: React.FC = () => {
       `${currentUser?.role || ""} ${currentUser?.department || ""} ${currentUser?.teacherType || ""} ${currentUser?.adminDesignation || ""} ${currentUser?.ownerDesignation || ""}`
     )
   );
-  const canViewFinance = Boolean(
+  const isHoiUser = Boolean(
     currentUser?.isOwner ||
+    /\bhoi\b|head of institution|principal/i.test(
+      `${currentUser?.department || ""} ${currentUser?.teacherType || ""} ${currentUser?.adminDesignation || ""} ${currentUser?.ownerDesignation || ""}`
+    )
+  );
+  const canViewFinance = Boolean(
+    isHoiUser ||
     isBursarUser ||
-    (currentUser?.ownerDesignation || currentUser?.adminDesignation) === "hoi" ||
     (currentUser?.ownerDesignation || currentUser?.adminDesignation) === "bursar"
   );
   const canViewAcademicAudit = !isBursarUser;
