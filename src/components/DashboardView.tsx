@@ -54,6 +54,7 @@ import {
 } from '../services/assignmentService';
 
 interface DashboardViewProps {
+  initialWorkspaceMode?: 'assessments' | 'assignments';
   onNavigateTab: (tab: string) => void;
   onOpenRecordPayment: () => void;
   onOpenAddLearner: () => void;
@@ -144,6 +145,7 @@ function svgToDataUrl(svg: string): string {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
+  initialWorkspaceMode = 'assessments',
   onNavigateTab,
   onOpenRecordPayment,
   onOpenAddLearner,
@@ -162,7 +164,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setMarkRequests((prev) => [newReq, ...prev.filter((r) => !(r.grade === grade && r.subject === subject))]);
     setRequestStatusMsg(`Push notification dispatched to Subject Teachers for ${grade} · ${subject} marks upload.`);
   };
-  const [teacherWorkspaceMode, setTeacherWorkspaceMode] = useState<'assessments' | 'assignments'>('assessments');
+  const [teacherWorkspaceMode, setTeacherWorkspaceMode] = useState<'assessments' | 'assignments'>(initialWorkspaceMode);
+  useEffect(() => {
+    setTeacherWorkspaceMode(initialWorkspaceMode);
+  }, [initialWorkspaceMode]);
   const { 
     learners,
     parents,
@@ -870,7 +875,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // =====================
   // 2. CLASS TEACHER SPECIFIC DASHBOARD VIEW
   // =====================
-  if (currentUser?.role === 'teacher' && currentUser?.teacherType === 'class_teacher') {
+  if (currentUser?.role === 'teacher' && currentUser?.teacherType === 'class_teacher' && teacherWorkspaceMode !== 'assignments') {
     const representedGrade = currentUser?.teacherGrade || 'Grade 7A';
     const gradeLearners = learners.filter((l) => l.grade === representedGrade);
     const gradeStructures = feeStructures.filter(
@@ -1338,7 +1343,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const isPureSubjectTeacher = currentUser?.role === 'teacher' && currentUser?.teacherType === 'subject_teacher';
 
-  if (isPureSubjectTeacher || (teacherWorkspaceMode === 'subject_teaching' && hasSubjectTeachingAllocation)) {
+  if (isPureSubjectTeacher || teacherWorkspaceMode === 'assignments' || (teacherWorkspaceMode === 'subject_teaching' && hasSubjectTeachingAllocation)) {
     const matchedTeacher = teachers.find(
       (t) =>
         currentUser?.id === `session-teacher-${t.id}` ||

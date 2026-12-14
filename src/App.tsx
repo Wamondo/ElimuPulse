@@ -42,6 +42,7 @@ import { ShieldCheck,
   Bell,
   FileSpreadsheet,
   CalendarCheck,
+  ClipboardList,
   BarChart3,
 } from 'lucide-react';
 
@@ -320,6 +321,7 @@ const MainLayout: React.FC = () => {
                       { id: 'scorecards', label: 'Subject Scoresheet', desc: 'Enter formative/summative marks & CBC rubrics (EE1–BE2) for taught subjects', icon: FileSpreadsheet, color: 'emerald' },
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand tracking, KICD schemes of work & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'My Teaching Timetable', desc: 'Weekly subject timetable & TSC lesson load', icon: CalendarCheck, color: 'violet' },
+                      { id: 'assignments', label: 'Assignments & Homework', desc: 'Send online assignments, mark learner submissions & track assignment broadsheets', icon: ClipboardList, color: 'violet' },
                     ]
                   : activeDesignation === 'deputy_hoi'
                   ? [
@@ -331,6 +333,7 @@ const MainLayout: React.FC = () => {
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Review class broadsheets, subject scores & learner progress', icon: FileSpreadsheet, color: 'rose' },
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Audit KICD schemes of work, strand mastery & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Master Timetable & Relief', desc: 'Clash-free master timetable, substitute cover & my personal teaching lessons', icon: CalendarCheck, color: 'emerald' },
+                      { id: 'assignments', label: 'Assignments & Homework', desc: 'Send online assignments, mark learner submissions & track assignment broadsheets', icon: ClipboardList, color: 'violet' },
                       { id: 'reports', label: 'Operational Reports', desc: 'Attendance summaries, enrollment & academic performance reports', icon: BarChart3, color: 'slate' },
                       { id: 'scorecards_teach_nav', tab: 'scorecards', label: 'My Subject Scoresheet', desc: 'Enter formative/summative marks for your taught subjects', icon: FileSpreadsheet, color: 'emerald' },
                       ...(currentUser?.teacherGrade
@@ -344,6 +347,7 @@ const MainLayout: React.FC = () => {
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Audit subject assessment entries & CBC competency rubrics', icon: FileSpreadsheet, color: 'rose' },
                       { id: 'curriculum', label: 'Strands & KICD Schemes', desc: 'Monitor wing schemes of work, records of work & formative strands', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Wing Timetable & Load', desc: 'Monitor weekly lesson distribution & TSC teacher workload', icon: CalendarCheck, color: 'emerald' },
+                      { id: 'assignments', label: 'Assignments & Homework', desc: 'Send online assignments, mark learner submissions & track assignment broadsheets', icon: ClipboardList, color: 'violet' },
                       { id: 'learners', label: 'Learners & Streams', desc: 'View learner enrollment across assigned wing streams', icon: Users, color: 'sky' },
                       { id: 'attendance', label: 'Attendance Overview', desc: 'Track daily class attendance & term participation', icon: CalendarCheck, color: 'teal' },
                       { id: 'reports', label: 'Wing Academic Analysis', desc: 'Review wing mean scores, CBC rubric distributions & subject performance trends', icon: BarChart3, color: 'slate' },
@@ -366,6 +370,7 @@ const MainLayout: React.FC = () => {
                         { id: 'scorecards', label: 'Class Broadsheet & Scores', desc: 'Compile class broadsheets, subject scores & holistic remarks', icon: FileSpreadsheet, color: 'violet' },
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand rubrics, KICD schemes of work & exam schedules', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Class Timetable', desc: 'View weekly class timetable & lesson bell schedule', icon: CalendarCheck, color: 'teal' },
+                      { id: 'assignments', label: 'Assignments & Homework', desc: 'Send online assignments, mark learner submissions & track assignment broadsheets', icon: ClipboardList, color: 'violet' },
                         { id: 'counseling', label: 'Guidance, Counseling & Discipline', desc: 'Record learner behavior, welfare, career guidance & parent counseling logs', icon: ShieldCheck, color: 'rose' },
                         { id: 'reminders', label: 'Class Parent Notices & Alerts', desc: 'Send SMS & WhatsApp notices for class meetings, remedial sessions & exams', icon: Bell, color: 'sky' },
                         { id: 'reports', label: 'Class Academic Analysis', desc: 'Review class mean scores, CBC rubric distribution & attendance summary', icon: BarChart3, color: 'slate' },
@@ -376,6 +381,7 @@ const MainLayout: React.FC = () => {
                         { id: 'scorecards', label: 'Subject Scoresheet', desc: 'Enter formative/summative marks & CBC rubrics (EE1–BE2)', icon: FileSpreadsheet, color: 'emerald' },
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand tracking, KICD schemes of work & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'My Teaching Timetable', desc: 'Weekly subject timetable & TSC lesson load', icon: CalendarCheck, color: 'violet' },
+                      { id: 'assignments', label: 'Assignments & Homework', desc: 'Send online assignments, mark learner submissions & track assignment broadsheets', icon: ClipboardList, color: 'violet' },
                         { id: 'learners', label: 'Enrolled Learners', desc: 'View learners across your assigned grades', icon: Users, color: 'sky' },
                         { id: 'attendance', label: 'Attendance', desc: 'View daily class attendance records', icon: CalendarCheck, color: 'amber' },
                       ]
@@ -388,6 +394,7 @@ const MainLayout: React.FC = () => {
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Subject scoresheets, grade broadsheets & printable CBC scorecards', icon: FileSpreadsheet, color: 'rose' },
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Formative strand tracking, KICD schemes of work, exam invigilation & mark-edit audit', icon: FileSpreadsheet, color: 'indigo' },
                       { id: 'timetable', label: 'Master Timetable & Load', desc: 'Conflict-free weekly timetable, TSC teacher lesson load & substitute assignments', icon: CalendarCheck, color: 'emerald' },
+                      { id: 'assignments', label: 'Assignments & Homework', desc: 'Send online assignments, mark learner submissions & track assignment broadsheets', icon: ClipboardList, color: 'violet' },
                       { id: 'attendance', label: 'Attendance', desc: 'Daily roll call, term attendance registers & interruption snapshots', icon: CalendarCheck, color: 'teal' },
                       { id: 'counseling', label: 'Guidance & Safeguarding Vault', desc: 'Review confidential G&C logs, Deputy referrals & HOI safeguarding escalations', icon: HeartHandshake, color: 'emerald' },
                       { id: 'reports', label: 'Monthly Reports', desc: 'Financial summaries, attendance analytics & Ministry/KEMIS compliance reports', icon: BarChart3, color: 'slate' },
@@ -460,14 +467,17 @@ const MainLayout: React.FC = () => {
                   ? 'Guidance & Career Counseling Vault'
                   : activeTab === 'curriculum'
                   ? 'Strands, KICD Schemes & Exam Invigilation'
+                  : activeTab === 'assignments'
+                  ? 'Assignments & Homework'
                   : activeTab === 'timetable'
                   ? (timetableMode === 'personal' ? 'My Teaching Timetable' : 'Master Timetable & TSC Workload')
                   : 'Monthly Reports'}
               </span>
             </div>
 
-            {activeTab === 'dashboard' && (
+            {(activeTab === 'dashboard' || activeTab === 'assignments') && (
               <DashboardView
+                initialWorkspaceMode={activeTab === 'assignments' ? 'assignments' : 'assessments'}
                 onNavigateTab={setActiveTab}
                 onOpenRecordPayment={() => handleOpenRecordPayment()}
                 onOpenAddLearner={() => setIsEnrollModalOpen(true)}
