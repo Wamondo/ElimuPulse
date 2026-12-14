@@ -60,6 +60,8 @@ function isJuniorGrade(gradeName: string): boolean {
 }
 
 export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal' }> = ({ initialMode = 'master' }) => {
+  const [viewMode, setViewMode] = useState<'master' | 'personal'>(initialMode);
+  useEffect(() => { setViewMode(initialMode); }, [initialMode]);
   const {
     currentUser,
     grades,
@@ -490,10 +492,37 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
     [timetableSlots, selectedGrade]
   );
 
-  if (initialMode === 'personal') {
+  const canSwitchMasterAndPersonal = Boolean(
+    currentUser?.isOwner ||
+    currentUser?.role === 'admin' ||
+    ['hoi', 'deputy_hoi', 'senior_teacher', 'owner'].includes(
+      String(currentUser?.ownerDesignation || currentUser?.adminDesignation || currentUser?.teacherType || '').toLowerCase()
+    )
+  );
+  const modeToggleBar = canSwitchMasterAndPersonal ? (
+    <div className="bg-white rounded-xl border border-slate-200 p-2 flex items-center gap-2 w-fit shadow-2xs">
+      <button
+        type="button"
+        onClick={() => setViewMode('master')}
+        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${viewMode === 'master' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+      >
+        Master Timetable &amp; Relief
+      </button>
+      <button
+        type="button"
+        onClick={() => setViewMode('personal')}
+        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${viewMode === 'personal' ? 'bg-violet-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+      >
+        My Teaching Timetable
+      </button>
+    </div>
+  ) : null;
+
+  if (viewMode === 'personal') {
     const taughtGrades = Array.from(new Set(myTaughtSlots.filter((s) => s.lessonNumber >= 1 && s.lessonNumber <= 8).map((s) => s.grade)));
     return (
       <div className="space-y-5">
+        {modeToggleBar}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>

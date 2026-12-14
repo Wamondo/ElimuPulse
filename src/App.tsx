@@ -330,10 +330,9 @@ const MainLayout: React.FC = () => {
                       { id: 'counseling', label: 'Welfare & Discipline Referrals', desc: 'Resolve G&C routed cases or escalate high-risk welfare matters to HOI', icon: HeartHandshake, color: 'emerald' },
                       { id: 'scorecards', label: 'Broadsheets & Scores', desc: 'Review class broadsheets, subject scores & learner progress', icon: FileSpreadsheet, color: 'rose' },
                       { id: 'curriculum', label: 'Strands, Schemes & Exams', desc: 'Audit KICD schemes of work, strand mastery & exam invigilation', icon: FileSpreadsheet, color: 'indigo' },
-                      { id: 'timetable', label: 'Master Timetable & Relief', desc: 'Clash-free master timetable, TSC workload & substitute cover', icon: CalendarCheck, color: 'emerald' },
+                      { id: 'timetable', label: 'Master Timetable & Relief', desc: 'Clash-free master timetable, substitute cover & my personal teaching lessons', icon: CalendarCheck, color: 'emerald' },
                       { id: 'reports', label: 'Operational Reports', desc: 'Attendance summaries, enrollment & academic performance reports', icon: BarChart3, color: 'slate' },
                       { id: 'scorecards_teach_nav', tab: 'scorecards', label: 'My Subject Scoresheet', desc: 'Enter formative/summative marks for your taught subjects', icon: FileSpreadsheet, color: 'emerald' },
-                      { id: 'timetable_teach_nav', tab: 'timetable', label: 'My Teaching Timetable', desc: 'Weekly subject timetable & TSC lesson load', icon: CalendarCheck, color: 'violet' },
                       ...(currentUser?.teacherGrade
                         ? [{ id: 'learners_class_nav', tab: 'learners', label: `My Class (${currentUser.teacherGrade})`, desc: 'Class learners, roll call & class teacher duties', icon: Users, color: 'sky' }]
                         : []),
@@ -393,7 +392,6 @@ const MainLayout: React.FC = () => {
                       { id: 'counseling', label: 'Guidance & Safeguarding Vault', desc: 'Review confidential G&C logs, Deputy referrals & HOI safeguarding escalations', icon: HeartHandshake, color: 'emerald' },
                       { id: 'reports', label: 'Monthly Reports', desc: 'Financial summaries, attendance analytics & Ministry/KEMIS compliance reports', icon: BarChart3, color: 'slate' },
                       { id: 'scorecards_teach_nav', tab: 'scorecards', label: 'My Subject Scoresheet', desc: 'Enter formative/summative marks for your taught subjects', icon: FileSpreadsheet, color: 'emerald' },
-                      { id: 'timetable_teach_nav', tab: 'timetable', label: 'My Teaching Timetable', desc: 'Weekly subject timetable & TSC lesson load', icon: CalendarCheck, color: 'violet' },
                     ];
 
               return (

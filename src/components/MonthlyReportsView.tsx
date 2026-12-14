@@ -53,6 +53,12 @@ export const MonthlyReportsView: React.FC = () => {
     (currentUser?.ownerDesignation || currentUser?.adminDesignation) === "bursar"
   );
   const canViewAcademicAudit = !isBursarUser;
+  const isDeputyHoiUser = Boolean(
+    !canViewFinance &&
+    ['deputy_hoi', 'deputy'].includes(
+      String(currentUser?.adminDesignation || currentUser?.ownerDesignation || currentUser?.teacherType || '').toLowerCase()
+    )
+  );
 
   const [activeReportTab, setActiveReportTab] = useState<'operations' | 'signatures'>('operations');
   const canConfigureSignatures = Boolean(
@@ -586,7 +592,7 @@ export const MonthlyReportsView: React.FC = () => {
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
             {activeReportTab === 'operations'
-              ? (isBursarUser ? 'Monthly Bursary & Financial Audit Report' : canViewFinance ? 'Monthly School Operations & Financial Report' : 'Monthly Academic & Assessment Performance Report')
+              ? (isBursarUser ? 'Monthly Bursary & Financial Audit Report' : canViewFinance ? 'Monthly School Operations & Financial Report' : isDeputyHoiUser ? 'Deputy HOI Operational, Attendance & Academic Report' : 'Monthly Academic & Assessment Performance Report')
               : 'Official Executive Digital Signatures & Seal Manager'}
           </h1>
           <p className="text-xs text-slate-600 mt-0.5">
