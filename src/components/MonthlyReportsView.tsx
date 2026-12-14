@@ -41,11 +41,9 @@ export const MonthlyReportsView: React.FC = () => {
   } = useApp();
 
   const isBursarUser = Boolean(
-    !currentUser?.isOwner &&
-    (
-      currentUser?.role === "bursar" ||
-      currentUser?.adminDesignation === "bursar" ||
-      /bursar|accounts|finance/i.test(String(currentUser?.department || ""))
+    !isOwner &&
+    /bursar|account/i.test(
+      `${currentUser?.role || ""} ${currentUser?.department || ""} ${currentUser?.teacherType || ""} ${currentUser?.adminDesignation || ""} ${currentUser?.ownerDesignation || ""}`
     )
   );
   const canViewFinance = Boolean(
