@@ -3365,7 +3365,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {(() => {
   const _u = currentUser as Record<string, unknown> | null;
   const _s = `${_u?.role || ''} ${_u?.department || ''} ${_u?.teacherType || ''} ${_u?.adminDesignation || ''} ${_u?.ownerDesignation || ''}`.toLowerCase();
-  return /bursar|account/.test(_s) && !isOwner;
+  return /bursar|account/.test(_s) && !_u?.isOwner;
 })() ? (
         <div className="bg-white rounded-xl border border-emerald-200 p-5 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
