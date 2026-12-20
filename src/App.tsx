@@ -21,6 +21,11 @@ import { EnrollLearnerModal } from './components/EnrollLearnerModal';
 import { SecurityModal,
   AuditLogModal } from './components/SecurityModals';
 import { OfficialProductionCenterModal } from './components/OfficialProductionCenterModal';
+import { AuditLogsView } from './components/AuditLogsView';
+import { DigitalStampModal } from './components/DigitalStampModal';
+import { ExamCardsView, ExamCardLearner } from './components/ExamCardsView';
+import { recordAuditAccess } from './services/auditLogService';
+import { subscribeFeeLedger, FeeLedgerRecord } from './services/feeClearanceService';
 import { LoginScreen } from './components/LoginScreen';
 import { LearnerLearningAreasView } from './components/LearnerLearningAreasView';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -72,6 +77,8 @@ const MainLayout: React.FC = () => {
   );
 
   const [activeTab, setActiveTab] = useState<string>('menu');
+  const [showStampModal, setShowStampModal] = useState(false);
+  const [feeLedgerMap, setFeeLedgerMap] = useState<Record<string, FeeLedgerRecord>>({});
   const [timetableMode, setTimetableMode] = useState<'master' | 'personal'>('master');
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
@@ -302,6 +309,8 @@ const MainLayout: React.FC = () => {
                       { id: 'automated_reminders_nav', tab: 'reminders', label: 'Automated Fee Reminders', desc: 'Dispatch SMS fee balance alerts to parents', icon: Bell, color: 'amber' },
                       { id: 'learners', label: 'Learners & Fee Balances', desc: 'Verify learner fee standing & parent contact directory', icon: Users, color: 'sky' },
                       { id: 'reports', label: 'Financial Reports', desc: 'Term revenue statements, arrears summaries & audit exports', icon: BarChart3, color: 'slate' },
+                      { id: 'audit-logs', label: 'Audit Logs', desc: 'Teacher & parent login timestamps and access counts', icon: ShieldCheck, color: 'slate' },
+                      { id: 'exam-cards', label: 'QR Exam Cards', desc: 'Printable exam cards with fee clearance & QR codes', icon: QrCode, color: 'indigo' },
                     ]
                   : activeDesignation === 'registry_clerk'
                   ? [
@@ -461,6 +470,10 @@ const MainLayout: React.FC = () => {
                   ? 'Automated Reminders'
                   : activeTab === 'scorecards'
                   ? 'Broadsheets & Scores'
+                  : activeTab === 'audit-logs'
+                  ? 'System Audit Logs'
+                  : activeTab === 'exam-cards'
+                  ? 'QR Exam Cards'
                   : activeTab === 'attendance'
                   ? 'Attendance Register'
                   : activeTab === 'counseling'
@@ -511,6 +524,27 @@ const MainLayout: React.FC = () => {
             {activeTab === 'attendance' && (
               <AttendanceRegisterView initialLearnerId={targetLearnerId} />
             )}
+            {activeTab === 'audit-logs' && (
+              <AuditLogsView
+                schoolId={currentUser?.schoolId || (typeof activeSchoolId !== 'undefined' ? activeSchoolId : '')}
+                onBack={() => setActiveTab('menu')}
+              />
+            )}
+            {activeTab === 'exam-cards' && (
+              <ExamCardsView
+                schoolName={currentUser?.schoolName || 'ElimuPulse School'}
+                learners={((typeof learners !== 'undefined' && Array.isArray(learners)) ? learners : []).map((l: any): ExamCardLearner => ({
+                  id: String(l.id ?? l.admissionNumber ?? l.name),
+                  name: String(l.name ?? 'Learner'),
+                  admissionNumber: l.admissionNumber ? String(l.admissionNumber) : undefined,
+                  grade: String(l.grade ?? ''),
+                  stream: l.stream ? String(l.stream) : undefined,
+                  photoUrl: l.photoUrl || l.avatarUrl,
+                  feeBalance: feeLedgerMap[String(l.id ?? l.admissionNumber ?? l.name)]?.balance ?? l.feeBalance ?? 0,
+                }))}
+                onBack={() => setActiveTab('menu')}
+              />
+            )}
 
             {activeTab === 'reports' && <MonthlyReportsView />}
 
@@ -546,6 +580,11 @@ const MainLayout: React.FC = () => {
         onClose={() => setIsAuditLogOpen(false)}
       />
 
+      <DigitalStampModal
+        isOpen={showStampModal}
+        onClose={() => setShowStampModal(false)}
+        defaultSchoolName={currentUser?.schoolName || 'ElimuPulse School'}
+      />
       <OfficialProductionCenterModal
         isOpen={isProductionCenterOpen}
         onClose={() => setIsProductionCenterOpen(false)}
