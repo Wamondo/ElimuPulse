@@ -365,6 +365,32 @@ export function subscribeAssignments(
   };
 }
 
+
+export function resolveAssignmentScheduleMeta(item: {
+  academicYear?: string;
+  term?: string;
+  week?: string;
+  exactDate?: string;
+  dueDate?: string;
+  createdAt?: string;
+}) {
+  const isoCandidate = (item.exactDate || item.createdAt || '').slice(0, 10);
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(isoCandidate)
+    ? new Date(isoCandidate + 'T00:00:00')
+    : new Date();
+  const year = item.academicYear || String(parsedDate.getFullYear());
+  const exactDate = /^\d{4}-\d{2}-\d{2}$/.test(isoCandidate)
+    ? isoCandidate
+    : new Date().toISOString().slice(0, 10);
+  const month = parsedDate.getMonth() + 1;
+  const inferredTerm = month <= 4 ? 'Term 1' : month <= 8 ? 'Term 2' : 'Term 3';
+  const term = item.term || inferredTerm;
+  const dayOfMonth = parsedDate.getDate();
+  const weekNum = Math.min(14, Math.max(1, Math.ceil(dayOfMonth / 7)));
+  const week = item.week || `Week ${weekNum}`;
+  return { year, term, week, exactDate };
+}
+
 export function calculateAssignmentTotalMarks(questions?: AssignmentQuestion[]): number {
   if (!questions || questions.length === 0) return 20;
   const sum = questions.reduce((acc, q) => acc + (Number(q.marks) || 0), 0);
