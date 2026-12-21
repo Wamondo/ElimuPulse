@@ -96,6 +96,23 @@ export const ExamCardsView: React.FC<ExamCardsViewProps> = ({
 
   return (
     <div className="space-y-4 p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          .exam-cards-print-area, .exam-cards-print-area * { visibility: visible !important; }
+          .exam-cards-print-area {
+            position: fixed !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 12px !important;
+            padding: 12px !important;
+            background: #ffffff !important;
+          }
+        }
+      `}</style>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           <h2 className="text-lg font-bold text-slate-900">QR-Coded Exam Cards</h2>
@@ -151,7 +168,7 @@ export const ExamCardsView: React.FC<ExamCardsViewProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 exam-cards-print-area">
         {filtered.map((learner) => {
           const cleared = (learner.feeBalance ?? 0) <= 0;
           const qrPayload = `${schoolName}|${examLabel}|${learner.id}|${learner.admissionNumber || ''}|${cleared ? 'CLEARED' : 'PENDING'}`;
