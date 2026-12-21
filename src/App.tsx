@@ -60,6 +60,29 @@ const MainLayout: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('menu');
   const [showStampModal, setShowStampModal] = useState(false);
   const [feeLedgerMap, setFeeLedgerMap] = useState<Record<string, FeeLedgerRecord>>({});
+
+  useEffect(() => {
+    const sid = currentSchoolId || 'sch-001';
+    return subscribeFeeLedger(sid, setFeeLedgerMap);
+  }, [currentSchoolId]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const sid = currentSchoolId || 'sch-001';
+    const mappedRole =
+      currentUser.role === 'parent'
+        ? 'parent'
+        : currentUser.role === 'teacher'
+        ? 'teacher'
+        : 'admin';
+    recordAuditAccess({
+      schoolId: sid,
+      role: mappedRole,
+      name: currentUser.name || 'User',
+      identifier: currentUser.email || currentUser.phone || currentUser.id || '-',
+      route: activeTab,
+    }).catch(() => {});
+  }, [currentUser?.id, currentSchoolId]);
   const [timetableMode, setTimetableMode] = useState<'master' | 'personal'>('master');
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
@@ -506,24 +529,20 @@ const MainLayout: React.FC = () => {
               <AttendanceRegisterView initialLearnerId={targetLearnerId} />
             )}
             {activeTab === 'audit-logs' && (
-              <AuditLogsView
-                schoolId={currentUser?.schoolId || (typeof activeSchoolId !== 'undefined' ? activeSchoolId : '')}
-                onBack={() => setActiveTab('menu')}
-              />
+              <AuditLogsView schoolId={currentSchoolId || 'sch-001'} />
             )}
             {activeTab === 'exam-cards' && (
               <ExamCardsView
-                schoolName={currentUser?.schoolName || 'ElimuPulse School'}
-                learners={((typeof learners !== 'undefined' && Array.isArray(learners)) ? learners : []).map((l: any): ExamCardLearner => ({
-                  id: String(l.id ?? l.admissionNumber ?? l.name),
-                  name: String(l.name ?? 'Learner'),
-                  admissionNumber: l.admissionNumber ? String(l.admissionNumber) : undefined,
+                schoolName={currentUser?.schoolName || 'Mwivona Comprehensive School'}
+                learners={(Array.isArray(learners) ? learners : []).map((l: any): ExamCardLearner => ({
+                  id: String(l.id ?? l.admissionNumber ?? l.fullName ?? l.name ?? ''),
+                  name: String(l.fullName || l.name || l.studentName || 'Learner'),
+                  admissionNumber: l.admissionNumber ? String(l.admissionNumber) : (l.id ? String(l.id) : undefined),
                   grade: String(l.grade ?? ''),
                   stream: l.stream ? String(l.stream) : undefined,
                   photoUrl: l.photoUrl || l.avatarUrl,
-                  feeBalance: feeLedgerMap[String(l.id ?? l.admissionNumber ?? l.name)]?.balance ?? l.feeBalance ?? 0,
+                  feeBalance: feeLedgerMap[String(l.id ?? l.admissionNumber ?? '')]?.balance ?? l.feeBalance ?? 0,
                 }))}
-                onBack={() => setActiveTab('menu')}
               />
             )}
 
@@ -564,7 +583,7 @@ const MainLayout: React.FC = () => {
       <DigitalStampModal
         isOpen={showStampModal}
         onClose={() => setShowStampModal(false)}
-        defaultSchoolName={currentUser?.schoolName || 'ElimuPulse School'}
+        defaultSchoolName={currentUser?.schoolName || 'Mwivona Comprehensive School'}
       />
       <OfficialProductionCenterModal
         isOpen={isProductionCenterOpen}
