@@ -534,9 +534,9 @@ const MainLayout: React.FC = () => {
               <ExamCardsView
                 schoolName={currentUser?.schoolName || 'Mwivona Comprehensive School'}
                 learners={(Array.isArray(learners) ? learners : []).map((l: any): ExamCardLearner => ({
-                  id: String(l.id ?? l.admissionNumber ?? l.fullName ?? l.name ?? ''),
-                  name: String(l.fullName || l.name || l.studentName || 'Learner'),
-                  admissionNumber: l.admissionNumber ? String(l.admissionNumber) : (l.id ? String(l.id) : undefined),
+                  id: String(l.id ?? l.studentId ?? l.admissionNumber ?? ''),
+                  name: [l.firstName, l.lastName].filter(Boolean).join(' ').trim() || String(l.fullName || l.name || l.studentName || 'Learner'),
+                  admissionNumber: l.studentId ? String(l.studentId) : (l.admissionNumber ? String(l.admissionNumber) : (l.id ? String(l.id) : undefined)),
                   grade: String(l.grade ?? ''),
                   stream: l.stream ? String(l.stream) : undefined,
                   photoUrl: l.photoUrl || l.avatarUrl,
