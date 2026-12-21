@@ -1485,39 +1485,45 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
             {/* Document Print Container */}
             <div id="printable-area" className="p-5 print:p-0 space-y-3 print:space-y-1.5 overflow-y-auto text-xs text-slate-900 bg-white">
               <style>{`
-                @media print {
-                  @page {
-                    size: A4 portrait;
-                    margin: 0.25in;
-                  }
-                  html, body {
-                    margin: 0 !important;
-                    padding: 0 !important;
-                    -webkit-print-color-adjust: exact;
-                    print-color-adjust: exact;
-                  }
-                  .no-print {
-                    display: none !important;
-                  }
-                  #printable-area {
-                    position: static !important;
-                    padding: 0 !important;
-                    margin: 0 !important;
-                    overflow: visible !important;
-                    width: 100% !important;
-                    max-width: 100% !important;
-                    min-height: 0 !important;
-                    height: auto !important;
-                    page-break-after: avoid;
-                    break-after: avoid;
-                  }
-                  #printable-area tr,
-                  #printable-area .break-inside-avoid {
-                    break-inside: avoid;
-                    page-break-inside: avoid;
-                  }
-                }
-              `}</style>
+    @page {
+      size: A4 portrait;
+      margin: 8mm;
+    }
+    @media print {
+      body > * {
+        display: none !important;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 210mm !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #printable-area {
+        display: block !important;
+        position: static !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 0 !important;
+        height: auto !important;
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+      }
+      #printable-area tr,
+      #printable-area .break-inside-avoid {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  `}</style>
 
               {/* Official Academic Header - Bearing distinct wing name & seal + KNEC Seal */}
               <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2 print:pb-1.5 gap-2.5 break-inside-avoid">
