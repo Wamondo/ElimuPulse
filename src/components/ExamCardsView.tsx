@@ -97,22 +97,31 @@ export const ExamCardsView: React.FC<ExamCardsViewProps> = ({
   return (
     <div className="space-y-4 p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
       <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          .exam-cards-print-area, .exam-cards-print-area * { visibility: visible !important; }
-          .exam-cards-print-area {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            display: grid !important;
-            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-            gap: 12px !important;
-            padding: 12px !important;
-            background: #ffffff !important;
-          }
-        }
-      `}</style>
+    @page { size: A4 portrait; margin: 8mm; }
+    @media print {
+      body * { visibility: hidden !important; }
+      .exam-cards-print-area, .exam-cards-print-area * {
+        visibility: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .exam-cards-print-area {
+        position: static !important;
+        width: 100% !important;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+      .exam-card-item {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        padding: 6px 8px !important;
+        border-radius: 8px !important;
+      }
+    }
+  `}</style>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           <h2 className="text-lg font-bold text-slate-900">QR-Coded Exam Cards</h2>
@@ -175,7 +184,7 @@ export const ExamCardsView: React.FC<ExamCardsViewProps> = ({
           return (
             <div
               key={learner.id}
-              className="border border-slate-300 rounded-xl p-3 flex items-center justify-between gap-3 bg-slate-50/40 break-inside-avoid"
+              className="exam-card-item border border-slate-300 rounded-xl p-3 flex items-center justify-between gap-3 bg-slate-50/40 break-inside-avoid"
             >
               <div className="flex items-center gap-3 min-w-0">
                 {learner.photoUrl ? (
