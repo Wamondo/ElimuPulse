@@ -1490,13 +1490,12 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
       margin: 8mm;
     }
     @media print {
-      body > * {
-        display: none !important;
+      body * {
+        visibility: hidden !important;
       }
       html, body {
         margin: 0 !important;
         padding: 0 !important;
-        width: 210mm !important;
         background: #ffffff !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
@@ -1504,9 +1503,14 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
       .no-print {
         display: none !important;
       }
+      #printable-area, #printable-area * {
+        visibility: visible !important;
+      }
       #printable-area {
-        display: block !important;
-        position: static !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
         padding: 0 !important;
         margin: 0 !important;
         overflow: visible !important;
