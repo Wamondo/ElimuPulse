@@ -30,26 +30,7 @@ import { LoginScreen } from './components/LoginScreen';
 import { LearnerLearningAreasView } from './components/LearnerLearningAreasView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { ShieldCheck,
-  Lock,
-  User,
-  RefreshCw,
-  KeyRound,
-  LogOut,
-  Database,
-  Sparkles,
-  ArrowLeft,
-  HeartHandshake,
-  LayoutGrid,
-  Building2,
-  Users,
-  Wallet,
-  Bell,
-  FileSpreadsheet,
-  CalendarCheck,
-  ClipboardList,
-  BarChart3,
-} from 'lucide-react';
+import { ShieldCheck, Lock, User, RefreshCw, KeyRound, LogOut, Database, Sparkles, ArrowLeft, HeartHandshake, LayoutGrid, Building2, Users, Wallet, Bell, FileSpreadsheet, CalendarCheck, ClipboardList, BarChart3, QrCode } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
   const {
