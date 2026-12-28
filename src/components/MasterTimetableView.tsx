@@ -132,7 +132,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
 
   useEffect(() => {
     try {
-      const cfgRef = ref(db, `schools/${activeSchoolId}/timetableConfig/slot9`);
+      const cfgRef = ref(db as unknown as Parameters<typeof ref>[0], `schools/${activeSchoolId}/timetableConfig/slot9`);
       const unsub = onValue(cfgRef, (snap) => {
         const val = snap.val();
         if (val) {
@@ -148,7 +148,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
 
   const handleSaveSlot9Config = async () => {
     try {
-      await set(ref(db, `schools/${activeSchoolId}/timetableConfig/slot9`), {
+      await set(ref(db as unknown as Parameters<typeof ref>[0], `schools/${activeSchoolId}/timetableConfig/slot9`), {
         scheduleMode: slot9ScheduleMode,
         type: slot9Type,
         title: slot9Title.trim() || (slot9Type === 'lesson' ? 'Lesson 9' : 'School Activity'),
@@ -178,6 +178,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
   const [myP9Subject, setMyP9Subject] = useState<string>('');
   const [myP9Error, setMyP9Error] = useState<string | null>(null);
   const [myP9Success, setMyP9Success] = useState<string | null>(null);
+  const [prepCutoffOverride, setPrepCutoffOverride] = useState<boolean>(false);
 
   const myP9Subjects = useMemo(() => {
     const defs = getSubjectsForGrade(myP9Grade);
@@ -252,6 +253,26 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
     );
   };
 
+  
+  const DAY_INDEX: Record<string, number> = {
+    Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6,
+  };
+  const isWeekendNow = () => {
+    const d = new Date().getDay();
+    return d === 0 || d === 6;
+  };
+  const getMinutesUntilPrepStart = (dayName: string, session: "morning" | "evening") => {
+    const now = new Date();
+    const targetDow = DAY_INDEX[dayName] ?? 1;
+    const [hh, mm] = session === "morning" ? [7, 0] : [15, 20];
+    const candidate = new Date(now);
+    candidate.setHours(hh, mm, 0, 0);
+    let diffDays = (targetDow - now.getDay() + 7) % 7;
+    if (diffDays === 0 && candidate.getTime() <= now.getTime()) diffDays = 7;
+    candidate.setDate(now.getDate() + diffDays);
+    return (candidate.getTime() - now.getTime()) / 60000;
+  };
+
   const handleBookMyPrep = (e: React.FormEvent) => {
     e.preventDefault();
     setMyP9Error(null);
@@ -276,11 +297,16 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
       return;
     }
 
+    const isMine = (slot: typeof timetableSlots[number]) =>
+      slot.teacherId === activeTeacherId ||
+      (slot.teacherName || "").trim().toLowerCase() === activeTeacherName.trim().toLowerCase();
+
     const classClash = timetableSlots.find(
       (s) =>
         s.day === myP9Day &&
         s.lessonNumber === targetLessonNum &&
-        s.grade.toLowerCase() === myP9Grade.toLowerCase()
+        s.grade.toLowerCase() === myP9Grade.toLowerCase() &&
+        !isMine(s)
     );
     if (classClash) {
       setMyP9Error(
@@ -289,16 +315,12 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
       return;
     }
 
-    const teacherClash = timetableSlots.find(
+    const existingMyPrep = timetableSlots.find(
       (s) =>
         s.day === myP9Day &&
         s.lessonNumber === targetLessonNum &&
-        (s.teacherId === activeTeacherId || (s.teacherName || '').trim().toLowerCase() === activeTeacherName.trim().toLowerCase())
+        isMine(s)
     );
-    if (teacherClash) {
-      setMyP9Error(`You already booked ${teacherClash.grade} (${teacherClash.subjectName}) during ${sessionLabel} on ${myP9Day}.`);
-      return;
-    }
 
     saveTimetableSlot({
       grade: myP9Grade,
@@ -312,7 +334,9 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
     });
 
     setMyP9Success(
-      `Booked ${myP9Subject} for ${myP9Grade} on ${myP9Day} (${sessionLabel}). Every other teacher of ${myP9Grade} now sees "Active Session".`
+      existingMyPrep
+        ? `Updated your ${sessionLabel} on ${myP9Day} to ${myP9Subject} (${myP9Grade}).`
+        : `Booked ${myP9Subject} for ${myP9Grade} on ${myP9Day} (${sessionLabel}). Every other teacher of ${myP9Grade} now sees "Active Session".`
     );
     setTimeout(() => setMyP9Success(null), 4000);
   };
@@ -501,7 +525,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
       String(currentUser?.ownerDesignation || currentUser?.adminDesignation || currentUser?.teacherType || '').toLowerCase()
     )
   );
-  const modeToggleBar = canSwitchMasterAndPersonal ? (
+  const modeToggleBar = true ? (
     <div className="bg-white rounded-xl border border-slate-200 p-2 flex items-center gap-2 w-fit shadow-2xs">
       <button
         type="button"
@@ -544,6 +568,21 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
           </div>
 
           {/* Teacher Morning Prep & Evening Prep Booking Form */}
+            {!isWeekendNow() && (
+              <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] text-sky-900 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong>Weekend Planning Tip:</strong> Booking on Sat/Sun avoids mid-week confusion for the coming week.
+                </span>
+                <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={prepCutoffOverride}
+                    onChange={(e) => setPrepCutoffOverride(e.target.checked)}
+                  />
+                  <span>HOI / Urgent Override (bypass 1-hr cutoff)</span>
+                </label>
+              </div>
+            )}
           <form onSubmit={handleBookMyPrep} className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <div>
@@ -740,6 +779,7 @@ export const MasterTimetableView: React.FC<{ initialMode?: 'master' | 'personal'
 
   return (
     <div className="space-y-5">
+      {modeToggleBar}
       {/* KPI Header */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">

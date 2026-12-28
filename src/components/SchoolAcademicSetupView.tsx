@@ -1,6 +1,7 @@
+import autoTable from 'jspdf-autotable';
 import React, { useState, useEffect } from 'react';
 import { ref, onValue, update, remove } from 'firebase/database';
-import { rtdb, fetchCollectionFromFirestore, saveDocumentToFirestore, deleteDocumentFromFirestore } from '../services/firebase';
+import { rtdb, saveDocumentToFirestore, deleteDocumentFromFirestore } from '../services/firebase';
 import { useApp } from '../context/AppContext';
 import {
   Building,
@@ -110,7 +111,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
         createdAt: data?.createdAt || 0,
       }));
       const sorted = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      setStaffRequests(sorted);
+      setStaffRequests(sorted as never);
       sorted
         .filter((r) => r.approved && r.role === 'teacher')
         .forEach((r) => ensureApprovedTeacherInRegistry(r));
@@ -488,7 +489,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
 
   // Filters
   const [teacherSearch, setTeacherSearch] = useState('');
-  const [gradeTierFilter, setGradeTierFilter] = useState<'all' | 'Lower Primary' | 'Upper Primary' | 'Junior School'>('all');
+  const [gradeTierFilter, setGradeTierFilter] = useState<'all' | 'Pre-Primary' | 'Lower Primary' | 'Upper Primary' | 'Junior School'>('all');
   const [subjectCategoryFilter, setSubjectCategoryFilter] = useState('all');
   const [subjectWingFilter, setSubjectWingFilter] = useState<'all' | 'junior' | 'upper_primary' | 'lower_primary'>('all');
 
@@ -599,6 +600,8 @@ export const SchoolAcademicSetupView: React.FC = () => {
 
   const handleEnsureAllGrades = () => {
     const standardLevels = [
+      { name: 'PP1', level: -1, tier: 'Pre-Primary' as const, stream: 'Main', roomNumber: 'ECDE Block - Rm 1', capacity: 30 },
+      { name: 'PP2', level: 0, tier: 'Pre-Primary' as const, stream: 'Main', roomNumber: 'ECDE Block - Rm 2', capacity: 30 },
       { name: 'Grade 1', level: 1, tier: 'Lower Primary' as const, stream: 'Main', roomNumber: 'Block A - Rm 1', capacity: 35 },
       { name: 'Grade 2', level: 2, tier: 'Lower Primary' as const, stream: 'Main', roomNumber: 'Block A - Rm 2', capacity: 35 },
       { name: 'Grade 3', level: 3, tier: 'Lower Primary' as const, stream: 'Main', roomNumber: 'Block A - Rm 3', capacity: 35 },
@@ -945,7 +948,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
             }`}
           >
             <GraduationCap className="w-4 h-4" />
-            <span>{isRegistryClerk ? `Grade Levels & Streams (${grades.length})` : `4. Grades 1 to 9 (${grades.length})`}</span>
+            <span>{isRegistryClerk ? `Grade Levels & Streams (${grades.length})` : `4. PP1 to Grade 9 (${grades.length})`}</span>
           </button>
         )}
 
@@ -2086,9 +2089,9 @@ export const SchoolAcademicSetupView: React.FC = () => {
         <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5 text-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Grade Levels & Streams (Grade 1 through 9)</h2>
+              <h2 className="text-base font-bold text-slate-900">Grade Levels & Streams (PP1 through Grade 9)</h2>
               <p className="text-xs text-slate-500">
-                Kenyan CBC 3-tier structure: Lower Primary (Grades 1-3), Upper Primary (Grades 4-6), and Junior Secondary School (Grades 7-9).
+                Kenyan CBC 4-tier structure: Pre-Primary (PP1-PP2), Lower Primary (Grades 1-3), Upper Primary (Grades 4-6), and Junior Secondary School (Grades 7-9).
               </p>
             </div>
             {canManageSubjects ? (
@@ -2099,7 +2102,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   title="Automatically verify and register all CBC Grade 1 through 9 cohorts"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Auto-Ensure Grades 1 to 9</span>
+                  <span>Auto-Ensure PP1 to Grade 9</span>
                 </button>
                 <button
                   onClick={handleOpenAddGrade}
@@ -2119,7 +2122,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
           {/* Tier filter pill buttons */}
           <div className="flex items-center gap-2">
             <span className="text-slate-500 font-medium">Filter Tier:</span>
-            {(['all', 'Lower Primary', 'Upper Primary', 'Junior School'] as const).map((tier) => (
+            {(['all', 'Pre-Primary', 'Lower Primary', 'Upper Primary', 'Junior School'] as const).map((tier) => (
               <button
                 key={tier}
                 onClick={() => setGradeTierFilter(tier)}
@@ -2129,7 +2132,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
-                {tier === 'all' ? 'All Grades (1 - 9)' : tier}
+                {tier === 'all' ? 'All Grades (PP1 - 9)' : tier}
               </button>
             ))}
           </div>
@@ -2839,7 +2842,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <GraduationCap className="w-5 h-5 text-indigo-600" />
                 <h3 className="font-bold text-sm text-slate-900">
-                  {editingGradeId ? 'Edit Grade Cohort' : 'Register New Grade Cohort (Grades 1 to 9)'}
+                  {editingGradeId ? 'Edit Grade Cohort' : 'Register New Grade Cohort (PP1 to Grade 9)'}
                 </h3>
               </div>
               <button
@@ -2853,23 +2856,24 @@ export const SchoolAcademicSetupView: React.FC = () => {
             <form onSubmit={handleSaveGrade} className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Grade Level (1 to 9) *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Grade Level (PP1 to 9) *</label>
                   <select
                     value={gradeForm.level}
                     onChange={(e) => {
                       const lvl = parseInt(e.target.value, 10);
-                      const tier = lvl <= 3 ? 'Lower Primary' : lvl <= 6 ? 'Upper Primary' : 'Junior School';
+                      const tier = lvl <= 0 ? 'Pre-Primary' : lvl <= 3 ? 'Lower Primary' : lvl <= 6 ? 'Upper Primary' : 'Junior School';
+                      const baseName = lvl === -1 ? 'PP1' : lvl === 0 ? 'PP2' : `Grade ${lvl}`;
                       setGradeForm({
                         ...gradeForm,
                         level: lvl,
                         tier,
-                        name: `Grade ${lvl}${gradeForm.stream && gradeForm.stream !== 'Main' ? gradeForm.stream : ''}`,
+                        name: `${baseName}${gradeForm.stream && gradeForm.stream !== 'Main' ? gradeForm.stream : ''}`,
                       });
                     }}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-bold"
                   >
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) => (
-                      <option key={lvl} value={lvl}>Grade {lvl}</option>
+                    {[-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) => (
+                      <option key={lvl} value={lvl}>{lvl === -1 ? 'PP1' : lvl === 0 ? 'PP2' : `Grade ${lvl}`}</option>
                     ))}
                   </select>
                 </div>
@@ -2886,7 +2890,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                       setGradeForm({
                         ...gradeForm,
                         stream: str,
-                        name: `Grade ${gradeForm.level}${str && str !== 'Main' ? str : ''}`,
+                        name: `${gradeForm.level === -1 ? 'PP1' : gradeForm.level === 0 ? 'PP2' : `Grade ${gradeForm.level}`}${str && str !== 'Main' ? str : ''}`,
                       });
                     }}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900"
@@ -2913,6 +2917,7 @@ export const SchoolAcademicSetupView: React.FC = () => {
                   onChange={(e) => setGradeForm({ ...gradeForm, tier: e.target.value as any })}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-medium"
                 >
+                  <option value="Pre-Primary">Pre-Primary (PP1 - PP2)</option>
                   <option value="Lower Primary">Lower Primary (Grade 1 - 3)</option>
                   <option value="Upper Primary">Upper Primary (Grade 4 - 6)</option>
                   <option value="Junior School">Junior Secondary School (Grade 7 - 9)</option>

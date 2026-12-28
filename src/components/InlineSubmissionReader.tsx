@@ -114,7 +114,7 @@ async function inflateBytes(bytes: Uint8Array): Promise<Uint8Array | null> {
     try {
       const ds = new DecompressionStream(fmt);
       const writer = ds.writable.getWriter();
-      writer.write(bytes);
+      writer.write(bytes as unknown as BufferSource);
       writer.close();
       const buf = await new Response(ds.readable).arrayBuffer();
       return new Uint8Array(buf);
@@ -587,7 +587,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
         const bytes = await fetchAttachmentBytes(current.dataUrl);
 
         if (mime === 'application/pdf' || lowerName.endsWith('.pdf')) {
-          const blob = new Blob([bytes], { type: 'application/pdf' });
+          const blob = new Blob([bytes as unknown as BlobPart], { type: 'application/pdf' });
           createdBlobUrl = URL.createObjectURL(blob);
           try {
             const rendered = await renderPdfPagesVisual(bytes, 25);
@@ -825,7 +825,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
     if (rect.width <= 0 || rect.height <= 0) return;
     const x = Math.max(2, Math.min(98, Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(2))));
     const y = Math.max(0.5, Math.min(99.5, Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(2))));
-    onUpdateAnnotations(current.id, [...currentPins, { stamp: activeStamp, x, y }]);
+    onUpdateAnnotations(current.id, [...currentPins, { stamp: activeStamp as RedInkStamp, x, y } as StampedPin]);
   };
 
   const handleRemovePin = (e: React.MouseEvent, pinIdx: number) => {
@@ -979,7 +979,7 @@ export const InlineSubmissionReader: React.FC<InlineSubmissionReaderProps> = ({
         const val = customScoreStamp.trim();
         if (!val) return;
         const withoutOldScore = currentPins.filter((p) => !isTotalScoreStamp(p.stamp));
-        onUpdateAnnotations(current.id, [...withoutOldScore, { stamp: val, x: 78, y: 7, pageIndex: 0 }]);
+        onUpdateAnnotations(current.id, [...withoutOldScore, { stamp: val as RedInkStamp, x: 78, y: 7, pageIndex: 0 } as unknown as StampedPin]);
       }}
       className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer disabled:opacity-40"
     >

@@ -1,23 +1,7 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getDatabase } from 'firebase/database';
-import {
-  getFirestore,
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-  doc,
-  getDoc,
-  getDocFromCache,
-  getDocFromServer,
-  getDocs,
-  collection,
-  setDoc,
-  deleteDoc,
-  writeBatch,
-  DocumentData,
-  Firestore,
-} from 'firebase/firestore';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromCache, getDocFromServer, getDocs, collection, setDoc, deleteDoc, writeBatch, DocumentData, Firestore, query, where, limit } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Initialize Firebase App
@@ -27,14 +11,14 @@ export const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getA
 export const auth = getAuth(app);
 export const rtdb = getDatabase(app);
 
-export const firestoreDatabaseId = firebaseConfig.firestoreDatabaseId || '(default)';
+export const firestoreDatabaseId = (firebaseConfig as Record<string, unknown>).firestoreDatabaseId as string | undefined || '(default)';
 export const firebaseProjectId = firebaseConfig.projectId;
 
 // Initialize Firestore with auto-detected long polling + persistent local cache for resilience
 function createResilientFirestore(): Firestore {
   const customDbId =
-    firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
-      ? firebaseConfig.firestoreDatabaseId
+    (firebaseConfig as Record<string, unknown>).firestoreDatabaseId as string | undefined && (firebaseConfig as Record<string, unknown>).firestoreDatabaseId as string | undefined !== '(default)'
+      ? (firebaseConfig as Record<string, unknown>).firestoreDatabaseId as string | undefined
       : undefined;
 
   try {
@@ -223,15 +207,30 @@ export async function fetchDocumentFromFirestore<T>(
   }
 }
 
-// Fetch all documents in a collection
+export type ScopedQueryOptions = {
+  schoolId?: string;
+  limitCount?: number;
+};
+
+function buildCollectionQuery(collectionName: string, options?: ScopedQueryOptions) {
+  const baseRef = collection(db, collectionName);
+  const constraints = [];
+  if (options?.schoolId) constraints.push(where("schoolId", "==", options.schoolId));
+  if (options?.limitCount && options.limitCount > 0) constraints.push(limit(options.limitCount));
+  return constraints.length > 0 ? query(baseRef, ...constraints) : baseRef;
+}
+
+// Fetch documents in a collection (optionally scoped by schoolId and limitCount)
 export async function fetchCollectionFromFirestore<T>(
-  collectionName: string
+  collectionName: string,
+  options?: ScopedQueryOptions
 ): Promise<T[]> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return [];
   }
   try {
-    const querySnapshot = await getDocs(collection(db, collectionName));
+    const q = buildCollectionQuery(collectionName, options);
+    const querySnapshot = await getDocs(q);
     const items: T[] = [];
     querySnapshot.forEach((docSnap) => {
       items.push(docSnap.data() as T);
@@ -248,13 +247,15 @@ export async function fetchCollectionFromFirestore<T>(
 
 // Fetch all documents in a collection with explicit ok status (distinguishes genuine empty collection from offline/error)
 export async function fetchCollectionSafe<T>(
-  collectionName: string
+  collectionName: string,
+  options?: ScopedQueryOptions
 ): Promise<{ ok: boolean; items: T[] }> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return { ok: false, items: [] };
   }
   try {
-    const querySnapshot = await getDocs(collection(db, collectionName));
+    const q = buildCollectionQuery(collectionName, options);
+    const querySnapshot = await getDocs(q);
     const items: T[] = [];
     querySnapshot.forEach((docSnap) => {
       items.push(docSnap.data() as T);

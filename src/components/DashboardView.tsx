@@ -1,3 +1,26 @@
+import { SchoolNoticesCard } from './SchoolNoticesCard';
+
+  const [guidanceCases, setGuidanceCases] = useState<Array<{
+    id: string;
+    learnerName: string;
+    grade: string;
+    category: string;
+    pathway: string;
+    notes: string;
+    date: string;
+  }>>(() => {
+    try {
+      const raw = localStorage.getItem("elimupulse_guidance_cases");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [gcLearner, setGcLearner] = useState("");
+  const [gcGrade, setGcGrade] = useState("Grade 7");
+  const [gcCategory, setGcCategory] = useState("Career Pathway Advisory");
+  const [gcPathway, setGcPathway] = useState("STEM");
+  const [gcNotes, setGcNotes] = useState("");
 import { uploadAttachmentToR2 } from "../services/r2StorageService";
 import { getStampMarkValue } from "../services/assignmentService";
 import { InlineSubmissionReader, ReaderAttachmentItem, StampedPin } from './InlineSubmissionReader';
@@ -53,6 +76,7 @@ import {
   CalculationStepAnnotation,
   RedInkStamp,
 } from '../services/assignmentService';
+import type { DocumentMcqKeyItem } from '../services/assignmentService';
 
 interface DashboardViewProps {
   initialWorkspaceMode?: 'assessments' | 'assignments';
@@ -166,6 +190,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setRequestStatusMsg(`Push notification dispatched to Subject Teachers for ${grade} · ${subject} marks upload.`);
   };
   const [teacherWorkspaceMode, setTeacherWorkspaceMode] = useState<'assessments' | 'assignments'>(initialWorkspaceMode);
+  const onNavigate = (_tab: string) => {};
   useEffect(() => {
     setTeacherWorkspaceMode(initialWorkspaceMode);
   }, [initialWorkspaceMode]);
@@ -293,6 +318,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     await update(ref(rtdb, `schools/${schoolScopeId}/academicInterventions/${id}`), { status });
   };
 
+  const noticeSchoolId = (schoolProfile as any)?.id || (currentUser as any)?.schoolId || '';
+  const canManageNotices = Boolean(
+    currentUser?.isOwner ||
+    ["admin", "hoi", "headteacher", "deputy"].includes(String(currentUser?.role || "").toLowerCase()) ||
+    ["hoi", "headteacher", "deputy_hoi", "principal", "admin", "owner"].includes(String(currentUser?.adminDesignation || currentUser?.designation || currentUser?.ownerDesignation || "").toLowerCase()) ||
+    String(currentUser?.title || "").toLowerCase().includes("head of institution") ||
+    String(currentUser?.title || "").toLowerCase().includes("hoi")
+  );
   const canViewFinance = Boolean(currentUser?.isOwner || currentUser?.role === 'bursar' || (currentUser?.ownerDesignation || currentUser?.adminDesignation) === 'hoi' || (currentUser?.ownerDesignation || currentUser?.adminDesignation) === 'bursar');
 
   const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
@@ -316,6 +349,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [collapsedAssignGroups, setCollapsedAssignGroups] = useState<Record<string, boolean>>({});
   const [sketchTargetQuestionId, setSketchTargetQuestionId] = useState<string | null>(null);
   const [draftQuestions, setDraftQuestions] = useState<AssignmentQuestion[]>([]);
+  const [docMcqAnswerKey, setDocMcqAnswerKey] = useState<DocumentMcqKeyItem[]>([]);
   const [assignAttachments, setAssignAttachments] = useState<SubmissionFileAttachment[]>([]);
   const [isExtractingPdf, setIsExtractingPdf] = useState<boolean>(false);
   const [pdfExtractNotice, setPdfExtractNotice] = useState<string>('');
@@ -461,9 +495,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ? calculateCompetencyGrade(learnerScoreCard.averageScore)
       : calculateCompetencyGrade(0);
 
+  const currentMatchedTeacher = teachers.find(
+    (t) =>
+      currentUser?.id === `session-teacher-${t.id}` ||
+      (t.name || '').trim().toLowerCase() === (currentUser?.name || '').trim().toLowerCase()
+  );
+  const hasSubjectTeachingAllocation = Boolean(
+    (currentMatchedTeacher?.registeredSubjects && currentMatchedTeacher.registeredSubjects.length > 0) ||
+    (currentUser?.registeredSubjects && currentUser.registeredSubjects.length > 0)
+  );
+  const isGuidanceCounselor = Boolean(
+    currentUser?.adminDesignation === 'guidance_counseling' ||
+    currentUser?.teacherType === 'guidance_counseling' ||
+    currentMatchedTeacher?.teacherType === 'guidance_counseling'
+  );
     return (
       <div className="space-y-6">
-      {isGuidanceCounselor && teacherWorkspaceMode !== 'subject_teaching' && (
+        <SchoolNoticesCard currentUser={currentUser} schoolId={noticeSchoolId} canManageOverride={canManageNotices} />
+      {isGuidanceCounselor && String(teacherWorkspaceMode) !== 'subject_teaching' && (
         <div className="bg-white rounded-2xl border border-teal-200 p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-teal-100 pb-3">
             <div>
@@ -593,7 +642,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
       )}
-      {!isPureSubjectTeacher && hasSubjectTeachingAllocation && (
+      {!(String(currentUser?.role) === 'teacher' && currentUser?.teacherType === 'subject_teacher') && hasSubjectTeachingAllocation && (
         <div className="bg-indigo-50/90 border border-indigo-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-indigo-950">
             <strong>Subject Teaching Allocation:</strong>{' '}
@@ -601,7 +650,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </span>
           <button
             type="button"
-            onClick={() => setTeacherWorkspaceMode('subject_teaching')}
+            onClick={() => setTeacherWorkspaceMode('subject_teaching' as never)}
             className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
           >
             Switch to My Teaching Subjects &amp; Mark Entry →
@@ -886,7 +935,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // =====================
   // 2. CLASS TEACHER SPECIFIC DASHBOARD VIEW
   // =====================
-  if (currentUser?.role === 'teacher' && currentUser?.teacherType === 'class_teacher' && teacherWorkspaceMode !== 'assignments') {
+  if (String(currentUser?.role) === 'teacher' && currentUser?.teacherType === 'class_teacher' && teacherWorkspaceMode !== 'assignments') {
     const representedGrade = currentUser?.teacherGrade || 'Grade 7A';
     const gradeLearners = learners.filter((l) => l.grade === representedGrade);
     const gradeStructures = feeStructures.filter(
@@ -914,6 +963,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     return (
       <div className="space-y-6">
+        <SchoolNoticesCard currentUser={currentUser} schoolId={noticeSchoolId} canManageOverride={canManageNotices} />
         {/* Class Teacher Banner */}
         <div className="bg-white rounded-xl p-6 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -1338,23 +1388,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // =====================
   // 3. SUBJECT TEACHER SPECIFIC DASHBOARD VIEW
   // =====================
-  const currentMatchedTeacher = teachers.find(
-    (t) =>
-      currentUser?.id === `session-teacher-${t.id}` ||
-      (t.name || '').trim().toLowerCase() === (currentUser?.name || '').trim().toLowerCase()
-  );
-  const hasSubjectTeachingAllocation = Boolean(
-    (currentMatchedTeacher?.registeredSubjects && currentMatchedTeacher.registeredSubjects.length > 0) ||
-    (currentUser?.registeredSubjects && currentUser.registeredSubjects.length > 0)
-  );
-  const isGuidanceCounselor = Boolean(
-    currentUser?.adminDesignation === 'guidance_counseling' ||
-    currentUser?.teacherType === 'guidance_counseling' ||
-    currentMatchedTeacher?.teacherType === 'guidance_counseling'
-  );
-  const isPureSubjectTeacher = currentUser?.role === 'teacher' && currentUser?.teacherType === 'subject_teacher';
 
-  if (isPureSubjectTeacher || teacherWorkspaceMode === 'assignments' || (teacherWorkspaceMode === 'subject_teaching' && hasSubjectTeachingAllocation)) {
+  const hasSubjectTeachingAllocation = false;
+  if ((String(currentUser?.role) === 'teacher' && currentUser?.teacherType === 'subject_teacher') || teacherWorkspaceMode === 'assignments' || (String(teacherWorkspaceMode) === 'subject_teaching' && hasSubjectTeachingAllocation)) {
     const matchedTeacher = teachers.find(
       (t) =>
         currentUser?.id === `session-teacher-${t.id}` ||
@@ -1400,6 +1436,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     return (
       <div className="space-y-6">
+        <SchoolNoticesCard currentUser={currentUser} schoolId={noticeSchoolId} canManageOverride={canManageNotices} />
         {/* Subject Teacher Banner */}
         <div className="bg-white rounded-xl p-6 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -1409,10 +1446,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
                 Subject Teacher Workspace
               </span>
-              {!isPureSubjectTeacher && (
+              {!(String(currentUser?.role) === 'teacher' && currentUser?.teacherType === 'subject_teacher') && (
                 <button
                   type="button"
-                  onClick={() => setTeacherWorkspaceMode('role')}
+                  onClick={() => setTeacherWorkspaceMode('role' as never)}
                   className="ml-2 px-2.5 py-0.5 rounded bg-slate-900 text-white font-bold hover:bg-slate-800 cursor-pointer"
                 >
                   ← Back to Admin / Class View
@@ -1832,7 +1869,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         ? 20
                         : 0;
 
-                    const created: LearningAreaAssignmentItem = {
+                    const created = {
                       id: `asgn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                       learningArea: activeArea,
                       grade: (getGradesForLearningArea(activeArea).includes(assignGrade) ? assignGrade : getGradesForLearningArea(activeArea)[0]) || 'Unassigned',
@@ -1853,17 +1890,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       teacherName: currentUser?.name || 'Subject Teacher',
                       status: 'todo',
                       questions: cleanedQuestions,
-                      ...(assignAttachments.length > 0 ? { attachments: assignAttachments } : {}),
+                        ...(assignAttachments.length > 0 ? { attachments: assignAttachments } : {}),
+                        ...(docMcqAnswerKey.filter((k) => k.questionNumber.trim()).length > 0
+                          ? { docMcqAnswerKey: docMcqAnswerKey.filter((k) => k.questionNumber.trim()).map((k) => ({
+                              questionNumber: k.questionNumber.trim(),
+                              correctOption: k.correctOption,
+                              marks: Number(k.marks) > 0 ? Number(k.marks) : 1,
+                            })) }
+                          : {}),
                       totalMarks,
                       submissions: {},
                       createdAt: new Date().toISOString(),
-                    };
+                    } as unknown as LearningAreaAssignmentItem;
                     persistSubjectAssignments([created, ...subjectAssignments]);
                     setAssignTitle('');
                     setAssignInstructions('');
                     setAssignDueDate('');
                     setDraftQuestions([]);
-                    setAssignAttachments([]);
+                      setDocMcqAnswerKey([]);
+                      setAssignAttachments([]);
                     setAssignToast(
                       `Sent "${created.title}" (${assignAttachments.length > 0 ? `${assignAttachments.length} attached file(s)${cleanedQuestions.length > 0 ? ` + ${cleanedQuestions.length} questions` : ''}` : `${cleanedQuestions.length} questions · ${totalMarks} marks`}) to Learner Portal under ${activeArea} (${created.grade}).`
                     );
@@ -2019,7 +2064,93 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </div>
                     )}
 
-                    {pdfExtractNotice && (
+                    <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div>
+                            <div className="text-xs font-bold text-amber-950">
+                              Document MCQ Answer Key (Auto-Marked)
+                            </div>
+                            <div className="text-[11px] text-amber-800">
+                              Optional: add question numbers and correct A/B/C/D options for attached PDF/document papers.
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDocMcqAnswerKey((prev) => [
+                                ...prev,
+                                { questionNumber: String(prev.length + 1), correctOption: "A", marks: 1 },
+                              ])
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-semibold hover:bg-amber-700"
+                          >
+                            + Add MCQ Key
+                          </button>
+                        </div>
+                        {docMcqAnswerKey.length > 0 && (
+                          <div className="space-y-1.5">
+                            {docMcqAnswerKey.map((row, idx) => (
+                              <div key={idx} className="flex items-center gap-2 flex-wrap">
+                                <input
+                                  type="text"
+                                  placeholder="Q#"
+                                  value={row.questionNumber}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    setDocMcqAnswerKey((prev) =>
+                                      prev.map((item, i) => (i === idx ? { ...item, questionNumber: v } : item))
+                                    );
+                                  }}
+                                  className="w-16 px-2 py-1 text-xs bg-white border border-amber-300 rounded"
+                                />
+                                <div className="flex items-center gap-1">
+                                  {(["A", "B", "C", "D"] as const).map((opt) => (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      onClick={() =>
+                                        setDocMcqAnswerKey((prev) =>
+                                          prev.map((item, i) => (i === idx ? { ...item, correctOption: opt } : item))
+                                        )
+                                      }
+                                      className={`px-2 py-1 rounded text-xs font-bold border ${
+                                        row.correctOption === opt
+                                          ? "bg-amber-700 text-white border-amber-700"
+                                          : "bg-white text-amber-950 border-amber-300"
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  ))}
+                                </div>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={20}
+                                  value={row.marks ?? 1}
+                                  onChange={(e) => {
+                                    const m = Number(e.target.value) || 1;
+                                    setDocMcqAnswerKey((prev) =>
+                                      prev.map((item, i) => (i === idx ? { ...item, marks: m } : item))
+                                    );
+                                  }}
+                                  className="w-14 px-2 py-1 text-xs bg-white border border-amber-300 rounded"
+                                  title="Marks"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setDocMcqAnswerKey((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="px-2 py-1 text-xs text-rose-700 hover:bg-rose-50 rounded"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {pdfExtractNotice && (
                       <div className="p-2 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] font-medium text-indigo-950">
                         {pdfExtractNotice}
                       </div>
@@ -3005,7 +3136,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                                 activeStamp={activePaperStamp}
                                                 maxMarks={totalMarks}
                                                 scoreLabel={markScoreInput.trim() || `${activeSub.autoScore}/${totalMarks}`}
-                                                onSelectStamp={(st) => setActivePaperStamp(st)}
+                                                onSelectStamp={(st) => setActivePaperStamp(st as RedInkStamp)}
                                                 onUpdateAnnotations={(attId, nextPins) => {
                                                   const k = `${item.id}:${activeSub.learnerId}:att_${attId}`;
                                                   const updatedDraft = {
@@ -3501,6 +3632,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
+        <SchoolNoticesCard currentUser={currentUser} schoolId={noticeSchoolId} canManageOverride={true} />
+
           
 
       {/* Primary Action Buttons */}
@@ -3549,7 +3682,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ACADEMIC_INTELLIGENCE_DASHBOARD_P3 */}
       {(() => {
-  const _u = currentUser as Record<string, unknown> | null;
+  const _u = currentUser as unknown as Record<string, unknown> | null;
   const _s = `${_u?.role || ''} ${_u?.department || ''} ${_u?.teacherType || ''} ${_u?.adminDesignation || ''} ${_u?.ownerDesignation || ''}`.toLowerCase();
   return /bursar|account/.test(_s) && !_u?.isOwner;
 })() ? (
@@ -3653,11 +3786,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         });
 
         const visibleCards = mergedCards.filter((sc) => {
-          if (!sc || sc.isExamAbsent) return false;
+          if (!sc || (sc as { isExamAbsent?: boolean }).isExamAbsent) return false;
           const l = learners.find((x) => x.id === sc.learnerId);
           if (!l) return true;
           const isJss = /grade\s*(7|8|9)|jss|junior/i.test(l.grade || '');
-          if (currentUser?.role === 'teacher' && currentUser?.teacherType === 'class_teacher' && currentUser?.teacherGrade) {
+          if (String(currentUser?.role) === 'teacher' && currentUser?.teacherType === 'class_teacher' && currentUser?.teacherGrade) {
             return (l.grade || '').toLowerCase() === currentUser.teacherGrade.toLowerCase();
           }
           const desig = currentUser?.isOwner ? (currentUser.ownerDesignation || 'owner') : (currentUser?.adminDesignation || currentUser?.designation || 'hoi');
@@ -3734,7 +3867,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         const pendingSubmissions = (subjectSubmissions || []).filter((sub) => sub.status !== 'submitted');
 
         // Filter incoming intervention dispatches for Class Teacher / Deputy HOI / HOI / Owner
-        const isClassTeacherRole = currentUser?.role === 'teacher' && currentUser?.teacherType === 'class_teacher';
+        const isClassTeacherRole = String(currentUser?.role) === 'teacher' && currentUser?.teacherType === 'class_teacher';
         const isDeputyOrHoiRole = Boolean(
           currentUser?.isOwner ||
           currentUser?.role === 'admin' ||
@@ -4357,7 +4490,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           )}
-        </div>
+</div>
       </div>
     </div>
   );

@@ -77,5 +77,10 @@ service cloud.firestore {
     match /subjectSubmissions/{submissionId} {
       allow read, write: if isSignedIn() && hasValidId(submissionId);
     }
+
+    match /schoolNotices/{noticeId} {
+      allow read: if isSignedIn() && hasValidId(noticeId);
+      allow write: if isSignedIn() && hasValidId(noticeId);
+    }
   }
 }

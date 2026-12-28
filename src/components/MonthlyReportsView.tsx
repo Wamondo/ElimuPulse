@@ -58,25 +58,31 @@ export const MonthlyReportsView: React.FC = () => {
     (currentUser?.ownerDesignation || currentUser?.adminDesignation) === "bursar"
   );
   const canViewAcademicAudit = !isBursarUser;
-  const isDeputyHoiUser = Boolean(
-    !canViewFinance &&
-    ['deputy_hoi', 'deputy'].includes(
-      String(currentUser?.adminDesignation || currentUser?.ownerDesignation || currentUser?.teacherType || '').toLowerCase()
-    )
-  );
-
-  const [activeReportTab, setActiveReportTab] = useState<'operations' | 'signatures'>('operations');
-  const canConfigureSignatures = Boolean(
-    currentUser?.isOwner ||
-    currentUser?.role === "admin" ||
-    ["hoi", "owner"].includes(String(currentUser?.ownerDesignation || currentUser?.adminDesignation || ""))
-  );
-  const isExamCouncilUser = Boolean(
-    !canViewFinance &&
-    ['exam_council', 'exam_officer', 'exams_officer'].includes(
-      String(currentUser?.adminDesignation || currentUser?.teacherType || '')
-    )
-  );
+    const isDeputyHoiUser = Boolean(
+      !canViewFinance &&
+      ["deputy_hoi", "deputy"].includes(
+        String(currentUser?.adminDesignation || currentUser?.ownerDesignation || currentUser?.teacherType || "").toLowerCase()
+      )
+    );
+    const [activeReportTab, setActiveReportTab] = useState<"operations" | "signatures">("operations");
+    const canConfigureSignatures = Boolean(
+      currentUser?.isOwner ||
+      currentUser?.role === "admin" ||
+      ["hoi", "owner"].includes(String(currentUser?.ownerDesignation || currentUser?.adminDesignation || ""))
+    );
+    const isExamCouncilUser = Boolean(
+      !canViewFinance &&
+      ["exam_council", "exam_officer", "exams_officer"].includes(
+        String(currentUser?.adminDesignation || currentUser?.teacherType || "").toLowerCase()
+      )
+    );
+    const canViewExamsAnalytics = Boolean(
+      currentUser?.isOwner ||
+      currentUser?.role === "admin" ||
+      isHoiUser ||
+      isDeputyHoiUser ||
+      isExamCouncilUser
+    );
   const schoolScopeId = (schoolProfile as any)?.id || (currentUser as any)?.schoolId || 'default_school';
   const [passMarkThreshold, setPassMarkThreshold] = useState<number>(50);
   const [interventionPushNotice, setInterventionPushNotice] = useState<string | null>(null);
@@ -973,7 +979,14 @@ export const MonthlyReportsView: React.FC = () => {
             </div>
           </div>
 
-          {/* Grade Cohort Mean & Mastery Analysis */}
+                      {!canViewExamsAnalytics && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 lg:col-span-2">
+                <span className="font-bold text-slate-800">Class Teacher Scope:</span> Institutional cohort comparisons and school-wide learning area rankings are restricted to the Examinations Office, HOI, and Administration.
+              </div>
+            )}
+            {canViewExamsAnalytics && (
+              <>
+{/* Grade Cohort Mean & Mastery Analysis */}
           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs lg:col-span-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
@@ -1076,6 +1089,8 @@ export const MonthlyReportsView: React.FC = () => {
               </div>
             )}
           </div>
+              </>
+            )}
 
           {/* PANEL A: Exam Assessment Cycle Progression (Test 1 -> Test 2 -> Test 3) */}
           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs lg:col-span-2">

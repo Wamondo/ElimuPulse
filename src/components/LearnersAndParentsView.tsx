@@ -1,3 +1,4 @@
+import type { GradeLevel } from '../types';
 import React, { useState } from 'react';
 import { ref, remove } from 'firebase/database';
 import { rtdb } from '../services/firebase';
@@ -82,13 +83,13 @@ export const LearnersAndParentsView: React.FC<LearnersAndParentsViewProps> = ({
 
   const isClassTeacher = React.useMemo(() => {
     if (!currentUser) return false;
-    const u = currentUser as Record<string, unknown>;
+    const u = currentUser as unknown as Record<string, unknown>;
     if (Boolean(u.isClassTeacher) || Boolean(u.assignedClass) || Boolean(u.classTeacherFor)) {
       return true;
     }
     const userId = currentUser.id;
     const userName = (currentUser.name || '').trim().toLowerCase();
-    return Array.isArray(configuredGrades) && configuredGrades.some((g: Record<string, unknown>) => {
+    return Array.isArray(configuredGrades) && configuredGrades.some((g: GradeLevel) => {
       const ctId = String(g.classTeacherId || '');
       const ctName = String(g.classTeacher || g.classTeacherName || '').trim().toLowerCase();
       return (userId && ctId === userId) || (userName && ctName === userName);

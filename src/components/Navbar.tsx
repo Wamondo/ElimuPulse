@@ -96,20 +96,20 @@ export const Navbar: React.FC<NavbarProps> = ({
       );
     });
 
-    if (matchedTeacher?.wing === 'Primary' || matchedTeacher?.wing === 'Junior' || matchedTeacher?.wing === 'Both') {
-      return matchedTeacher.wing;
+    if ((matchedTeacher as Record<string, any> | undefined)?.wing === 'Primary' || (matchedTeacher as Record<string, any> | undefined)?.wing === 'Junior' || (matchedTeacher as Record<string, any> | undefined)?.wing === 'Both') {
+      return (matchedTeacher as Record<string, any> | undefined).wing;
     }
 
     const gradeTokens: string[] = [];
-    if (matchedTeacher?.assignedGrade) gradeTokens.push(matchedTeacher.assignedGrade);
+    if ((matchedTeacher as Record<string, any> | undefined)?.assignedGrade) gradeTokens.push((matchedTeacher as Record<string, any> | undefined).assignedGrade);
     if (currentUser.teacherGrade) gradeTokens.push(currentUser.teacherGrade);
-    if (matchedTeacher?.subjectGrades) {
-      Object.values(matchedTeacher.subjectGrades).forEach((arr) => {
+    if ((matchedTeacher as Record<string, any> | undefined)?.subjectGrades) {
+      Object.values((matchedTeacher as Record<string, any> | undefined).subjectGrades).forEach((arr) => {
         if (Array.isArray(arr)) gradeTokens.push(...arr);
       });
     }
     grades.forEach((g) => {
-      if (matchedTeacher && g.classTeacherId === matchedTeacher.id) gradeTokens.push(g.name);
+      if ((matchedTeacher as Record<string, any> | undefined) && g.classTeacherId === (matchedTeacher as Record<string, any> | undefined).id) gradeTokens.push(g.name);
     });
 
     let hasPrimary = false;
@@ -127,7 +127,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       }
     }
 
-    const deptText = `${matchedTeacher?.department || ''} ${currentUser.department || ''}`;
+    const deptText = `${(matchedTeacher as Record<string, any> | undefined)?.department || ''} ${currentUser.department || ''}`;
     if (!hasPrimary && !hasJunior) {
       if (/junior|jss/i.test(deptText)) hasJunior = true;
       else if (/primary/i.test(deptText)) hasPrimary = true;
@@ -142,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const resolvedDeptAndDesignation = React.useMemo(() => {
     if (!currentUser) return null;
     if (currentUser.role === 'teacher') {
-      const matchedRegTeacher = (teachers || []).find(
+      const matchedTeacher = (teachers || []).find(
         (t) =>
           (currentUser.teacherId && t.id === currentUser.teacherId) ||
           (currentUser.id && (t.id === currentUser.id || ('teacher-' + t.id) === currentUser.id)) ||
@@ -151,21 +151,21 @@ export const Navbar: React.FC<NavbarProps> = ({
           (currentUser.name && t.name && t.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
       );
       const dept =
-        matchedRegTeacher?.department ||
+        (matchedTeacher as Record<string, any> | undefined)?.department ||
         currentUser.department ||
-        (matchedRegTeacher?.registeredSubjects && matchedRegTeacher.registeredSubjects[0]) ||
+        ((matchedTeacher as Record<string, any> | undefined)?.registeredSubjects && (matchedTeacher as Record<string, any> | undefined).registeredSubjects[0]) ||
         (currentUser.registeredSubjects && currentUser.registeredSubjects[0]) ||
         'Teaching Staff';
       const isSeniorTeacher =
         currentUser.adminDesignation === 'senior_teacher' ||
-        matchedRegTeacher?.teacherType === 'senior_teacher' ||
+        (matchedTeacher as Record<string, any> | undefined)?.teacherType === 'senior_teacher' ||
         currentUser.teacherType === 'senior_teacher' ||
         /senior teacher/i.test(dept);
       const isClassTeacher =
-        matchedRegTeacher?.teacherType === 'class_teacher' ||
+        (matchedTeacher as Record<string, any> | undefined)?.teacherType === 'class_teacher' ||
         currentUser.teacherType === 'class_teacher' ||
-        Boolean(matchedRegTeacher?.assignedGrade || currentUser.teacherGrade);
-      const assignedGrade = matchedRegTeacher?.assignedGrade || currentUser.teacherGrade || '';
+        Boolean((matchedTeacher as Record<string, any> | undefined)?.assignedGrade || currentUser.teacherGrade);
+      const assignedGrade = (matchedTeacher as Record<string, any> | undefined)?.assignedGrade || currentUser.teacherGrade || '';
       const isBursarDept = /bursar|accounts|finance/i.test(dept) || currentUser.adminDesignation === 'bursar';
       const isRegistryDept = !isBursarDept && (/registry|secretary|clerk/i.test(dept) || currentUser.adminDesignation === 'registry_clerk');
       const designation = isBursarDept
@@ -188,8 +188,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     if (currentUser.role === 'admin') {
       const des = currentUser.adminDesignation;
       if (des === 'deputy_hoi') {
-        const extraRole = matchedRegTeacher?.assignedGrade || currentUser.teacherGrade
-          ? `Class Teacher (${matchedRegTeacher?.assignedGrade || currentUser.teacherGrade})`
+        const extraRole = currentUser.teacherGrade
+          ? `Class Teacher (${currentUser.teacherGrade})`
           : 'Subject Teacher';
         return { department: 'Deputy Head of Institution', designation: `Deputy HOI · ${extraRole}` };
       }

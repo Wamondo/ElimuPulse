@@ -24,7 +24,7 @@ export function svgToPngDataUrl(svgString: string, width = 450, height = 150): P
       const img = new Image();
       const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
       const URL = window.URL || window.webkitURL || window;
-      const blobUrl = URL.createObjectURL(svgBlob);
+      const blobUrl = globalThis.URL.createObjectURL(svgBlob);
 
       img.onload = () => {
         const canvas = document.createElement('canvas');
@@ -35,16 +35,16 @@ export function svgToPngDataUrl(svgString: string, width = 450, height = 150): P
           ctx.clearRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
           const dataUrl = canvas.toDataURL('image/png');
-          URL.revokeObjectURL(blobUrl);
+          globalThis.URL.revokeObjectURL(blobUrl);
           resolve(dataUrl);
         } else {
-          URL.revokeObjectURL(blobUrl);
+          globalThis.URL.revokeObjectURL(blobUrl);
           resolve('');
         }
       };
 
       img.onerror = () => {
-        URL.revokeObjectURL(blobUrl);
+        globalThis.URL.revokeObjectURL(blobUrl);
         // Fallback: draw directly with canvas 2D
         resolve(fallbackDrawPresetPng(svgString, width, height));
       };

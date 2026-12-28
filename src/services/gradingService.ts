@@ -476,19 +476,19 @@ export function computeJuniorSchoolZScoreAnalytics(
 
     const pathwayRankings: PathwayScoreRanking[] = [
       {
-        pathway: 'STEM',
+        pathway: ('STEM') as PathwayScoreRanking["pathway"],
         index83: toIndex83(stemZ),
         zComposite: Number(stemZ.toFixed(2)),
         keySubjects: ['Mathematics', 'Integrated Science', 'Pre-Technical Studies', 'Agriculture'],
       },
       {
-        pathway: 'Social Sciences',
+        pathway: ('Social Sciences') as PathwayScoreRanking["pathway"],
         index83: toIndex83(socialZ),
         zComposite: Number(socialZ.toFixed(2)),
         keySubjects: ['Social Studies', 'English', 'Kiswahili', 'CRE/IRE/HRE'],
       },
       {
-        pathway: 'Arts & Sports Science',
+        pathway: ('Arts & Sports Science') as PathwayScoreRanking["pathway"],
         index83: toIndex83(artsSportsZ),
         zComposite: Number(artsSportsZ.toFixed(2)),
         keySubjects: ['Creative Arts & Sports', 'English', 'Kiswahili'],

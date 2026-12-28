@@ -24,6 +24,8 @@ export const EnrollLearnerModal: React.FC<EnrollLearnerModalProps> = ({
     }
     // Fallback standard grades if none configured
     return [
+      { id: 'g-pp1', name: 'PP1', level: -1, tier: 'Pre-Primary' as const },
+      { id: 'g-pp2', name: 'PP2', level: 0, tier: 'Pre-Primary' as const },
       { id: 'g-1', name: 'Grade 1', level: 1, tier: 'Lower Primary' as const },
       { id: 'g-2', name: 'Grade 2', level: 2, tier: 'Lower Primary' as const },
       { id: 'g-3', name: 'Grade 3', level: 3, tier: 'Lower Primary' as const },

@@ -78,7 +78,7 @@ async function decompressFlate(
     try {
       const ds = new DecompressionStream(fmt);
       const writer = ds.writable.getWriter();
-      writer.write(bytes);
+      writer.write(bytes as unknown as BufferSource);
       writer.close();
       const buf = await new Response(ds.readable).arrayBuffer();
       return new Uint8Array(buf);
@@ -210,9 +210,9 @@ async function extractEmbeddedImageBlobsFromPdf(buffer: ArrayBuffer): Promise<Bl
       const inflated = await decompressFlate(streamSlice);
       if (inflated) {
         if (isJpegBytes(inflated)) {
-          blobs.push(new Blob([inflated], { type: 'image/jpeg' }));
+          blobs.push(new Blob([inflated as unknown as BlobPart], { type: 'image/jpeg' }));
         } else if (isPngBytes(inflated)) {
-          blobs.push(new Blob([inflated], { type: 'image/png' }));
+          blobs.push(new Blob([inflated as unknown as BlobPart], { type: 'image/png' }));
         }
       }
     }

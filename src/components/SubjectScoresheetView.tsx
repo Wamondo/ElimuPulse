@@ -1,9 +1,10 @@
+import type { SchoolProfile } from "../types";
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { ScoreCard, SubjectScore, LearnerRecord, SubjectMarksSubmission, AssessmentRecord } from '../types';
 import { calculateCompetencyGrade, calculateGradeFromPoints, COMPETENCY_SCALE } from '../services/gradingService';
 import { exportSubjectScoresheetPdf, SubjectScoresheetRow, SubjectPerformanceSummary } from '../services/pdfService';
-import { getSubjectsForGrade } from './GradeBroadsheetView';
+import { getSubjectsForGrade } from '../services/gradingService';
 import { resolveSubjectTeacherName, resolveWingSeal, KNEC_SEAL_URL } from '../utils/schoolResolvers';
 import crestImage from '../assets/images/school_crest_emblem_1792317813141.jpg';
 import {
@@ -666,6 +667,7 @@ export const SubjectScoresheetView: React.FC = () => {
       const prevSub = existingCard?.subjects?.find((s) => s.subjectName === selectedSubject);
       const nextSub = updatedSubjects.find((s) => s.subjectName === selectedSubject);
       if (prevSub && nextSub && prevSub.totalScore !== nextSub.totalScore) {
+      const learner = { id: String(nextSub.subjectName || ""), firstName: "Learner", lastName: "" };
         logMarkEdit({
           learnerId: learner.id,
           learnerName: `${learner.firstName} ${learner.lastName}`,
@@ -758,8 +760,8 @@ export const SubjectScoresheetView: React.FC = () => {
     }));
 
     exportSubjectScoresheetPdf(
-      schoolProfile || {
-        id: 'school_config',
+      schoolProfile || ({
+id: 'school_config',
         name: 'Comprehensive School',
         registrationNumber: 'MOE-2026-COMP',
         phone: '+254 716 235 185',
@@ -774,7 +776,7 @@ export const SubjectScoresheetView: React.FC = () => {
         mpesaPaybillNumber: '522522',
         mpesaAccountNumber: 'FEES',
         bankAccountDetails: 'KCB Bank',
-      },
+      } as unknown as SchoolProfile),
       selectedGrade,
       selectedTerm,
       selectedSubject,

@@ -70,7 +70,7 @@ import {
   firebaseProjectId,
 } from '../services/firebase';
 import { onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
-import { ref, get, set , update, onValue } from 'firebase/database';
+import { ref, get, set , update, onValue, remove } from "firebase/database";
 import { auth, rtdb } from '../services/firebase';
 import {
   getCurrentDeviceId,
@@ -1313,6 +1313,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       learnerId: matched.id,
       parentId: matched.parentId,
       teacherGrade: matched.grade,
+      title: 'Learner',
     };
 
     setCurrentUser(learnerSession);
@@ -1463,9 +1464,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return {
           ...base,
           name: resolvedTeacherName,
-          role: (!/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""} ${matchedTeacher.teacherType || ""}`) && (/head of institution|\bhoi\b/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""} ${matchedTeacher.teacherType || ""}`))) ? 'admin' : 'teacher',
-        adminDesignation: (!/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""} ${matchedTeacher.teacherType || ""}`) && (/head of institution|\bhoi\b/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""} ${matchedTeacher.teacherType || ""}`))) ? 'hoi' : (/deputy/i.test(`${matchedTeacher.department || ""} ${matchedTeacher.title || ""}`) ? 'deputy_hoi' : undefined),
-        department: matchedTeacher.department,
+          role: (!/deputy/i.test(`${resolvedOwnerTeacher.department || ""} ${resolvedOwnerTeacher.title || ""} ${resolvedOwnerTeacher.teacherType || ""}`) && (/head of institution|\bhoi\b/i.test(`${resolvedOwnerTeacher.department || ""} ${resolvedOwnerTeacher.title || ""} ${resolvedOwnerTeacher.teacherType || ""}`))) ? 'admin' : 'teacher',
+        adminDesignation: (!/deputy/i.test(`${resolvedOwnerTeacher.department || ""} ${resolvedOwnerTeacher.title || ""} ${resolvedOwnerTeacher.teacherType || ""}`) && (/head of institution|\bhoi\b/i.test(`${resolvedOwnerTeacher.department || ""} ${resolvedOwnerTeacher.title || ""} ${resolvedOwnerTeacher.teacherType || ""}`))) ? 'hoi' : (/deputy/i.test(`${resolvedOwnerTeacher.department || ""} ${resolvedOwnerTeacher.title || ""}`) ? 'deputy_hoi' : undefined),
+        department: resolvedOwnerTeacher.department,
           teacherType: 'class_teacher',
           teacherGrade: resolvedRegisteredGrade,
           wing: resolvedOwnerTeacher?.wing || 'Junior',
@@ -3781,7 +3782,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
       return [record, ...prev];
     });
-    saveDocumentToFirestore('strandAssessments', record.id, record).catch(() => {});
+    saveDocumentToFirestore('strandAssessments', { ...(record), id: record.id }).catch(() => {});
   };
 
   useEffect(() => {
@@ -3835,7 +3836,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return [record, ...prev];
     });
     set(ref(rtdb, `schools/${currentSchoolId}/schemesOfWork/${record.id}`), record).catch(() => {});
-    saveDocumentToFirestore('schemesOfWork', record.id, record).catch(() => {});
+    saveDocumentToFirestore('schemesOfWork', { ...(record), id: record.id }).catch(() => {});
   };
 
   const reviewSchemeOfWork = (
@@ -3856,7 +3857,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           ...(remarks !== undefined ? { supervisoryRemarks: remarks } : {}),
         };
         set(ref(rtdb, `schools/${currentSchoolId}/schemesOfWork/${id}`), updated).catch(() => {});
-        saveDocumentToFirestore('schemesOfWork', id, updated).catch(() => {});
+        saveDocumentToFirestore('schemesOfWork', { ...(updated), id: id }).catch(() => {});
         return updated;
       })
     );
@@ -3903,7 +3904,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return [record, ...prev];
     });
     set(ref(rtdb, `schools/${currentSchoolId}/examSchedules/${record.id}`), record).catch(() => {});
-    saveDocumentToFirestore('examSchedules', record.id, record).catch(() => {});
+    saveDocumentToFirestore('examSchedules', { ...(record), id: record.id }).catch(() => {});
   };
 
   const approveExamSchedule = (id?: string) => {
@@ -3920,7 +3921,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           approvedAt: nowIso,
         };
         set(ref(rtdb, `schools/${currentSchoolId}/examSchedules/${item.id}`), updated).catch(() => {});
-        saveDocumentToFirestore('examSchedules', item.id, updated).catch(() => {});
+        saveDocumentToFirestore('examSchedules', { ...(updated), id: item.id }).catch(() => {});
         return updated;
       })
     );
@@ -3940,7 +3941,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       schoolId: currentSchoolId,
     };
     setMarkEditLogs((prev) => [record, ...prev]);
-    saveDocumentToFirestore('markEditLogs', record.id, record).catch(() => {});
+    saveDocumentToFirestore('markEditLogs', { ...(record), id: record.id }).catch(() => {});
   };
 
   const saveTimetableSlot = (entry: Omit<TimetableSlot, 'id' | 'schoolId'> & { id?: string }) => {
@@ -3955,7 +3956,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
       return [...prev, record];
     });
-    saveDocumentToFirestore('timetableSlots', record.id, record).catch(() => {});
+    saveDocumentToFirestore('timetableSlots', { ...(record), id: record.id }).catch(() => {});
   };
 
   const deleteTimetableSlot = (id: string) => {
@@ -3970,7 +3971,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       schoolId: currentSchoolId,
     };
     setSubstituteLogs((prev) => [record, ...prev]);
-    saveDocumentToFirestore('substituteLogs', record.id, record).catch(() => {});
+    saveDocumentToFirestore('substituteLogs', { ...(record), id: record.id }).catch(() => {});
   };
 
   const activeStrandAssessments = useMemo(

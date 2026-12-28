@@ -18,6 +18,11 @@ import {
   formatCalculationSteps,
 } from '../services/assignmentService';
 import {
+  evaluateDocumentMcqAnswers,
+  type DocumentMcqResponse,
+  type DocumentStructuredResponse,
+} from '../services/assignmentService';
+import {
   BookOpen,
   CheckCircle2,
   Clock,
@@ -113,11 +118,11 @@ export const LearnerLearningAreasView: React.FC = () => {
 
     const configured = Array.isArray(subjects)
       ? subjects
-          .filter((s: Record<string, unknown>) =>
-            activeLearnerGrade ? matchesLearnerGrade(s) : true
+          .filter((s) =>
+            activeLearnerGrade ? matchesLearnerGrade(s as unknown as Record<string, unknown>) : true
           )
-          .map((s: Record<string, unknown>) =>
-            String(s.name || s.title || s.subjectName || '').trim()
+          .map((s) =>
+            String((s as unknown as Record<string, unknown>).name || (s as unknown as Record<string, unknown>).title || (s as unknown as Record<string, unknown>).subjectName || '').trim()
           )
           .filter(Boolean)
       : [];
@@ -173,6 +178,8 @@ export const LearnerLearningAreasView: React.FC = () => {
   const [draftGeneralResponses, setDraftGeneralResponses] = useState<Record<string, string>>({});
   const [draftSketches, setDraftSketches] = useState<Record<string, Record<string, string>>>({});
   const [draftReplyAttachments, setDraftReplyAttachments] = useState<Record<string, SubmissionFileAttachment[]>>({});
+  const [draftDocMcqRows, setDraftDocMcqRows] = useState<Record<string, DocumentMcqResponse[]>>({});
+  const [draftDocStructuredRows, setDraftDocStructuredRows] = useState<Record<string, DocumentStructuredResponse[]>>({});
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
   const [submittingAssignmentId, setSubmittingAssignmentId] = useState<string | null>(null);
   const [expandedMarkedId, setExpandedMarkedId] = useState<string | null>(null);
@@ -379,8 +386,7 @@ export const LearnerLearningAreasView: React.FC = () => {
 
     const matched = teacherAssignments.filter((item) => {
       const itemArea = item.learningArea.trim().toLowerCase();
-      const areaMatch =
-        itemArea === areaKey || itemArea.includes(areaKey) || areaKey.includes(itemArea);
+      const areaMatch = Boolean(itemArea) && itemArea === areaKey;
       if (!areaMatch) return false;
       if (item.isSelfSubmitted && item.submittedByLearnerId && item.submittedByLearnerId !== activeLearnerId) return false;
       const itemGrade = (item.grade || 'All Grades').trim().toLowerCase();
@@ -498,7 +504,15 @@ export const LearnerLearningAreasView: React.FC = () => {
       const hasReplyFiles = replyFiles.length > 0;
       const questions = assignment.questions || [];
       const totalMarks = assignment.totalMarks || calculateAssignmentTotalMarks(questions);
-      const autoScore = calculateAutoScore(questions, answers);
+      const docMcqAnswers = (draftDocMcqRows[assignment.id] || [])
+          .map((r) => ({ questionNumber: r.questionNumber.trim(), selectedOption: r.selectedOption }))
+          .filter((r) => r.questionNumber.length > 0);
+        const docStructuredAnswers = (draftDocStructuredRows[assignment.id] || [])
+          .map((r) => ({ questionNumber: r.questionNumber.trim(), answer: r.answer.trim() }))
+          .filter((r) => r.questionNumber.length > 0 || r.answer.length > 0);
+        const docMcqEval = evaluateDocumentMcqAnswers((assignment as unknown as { docMcqAnswerKey?: Array<Record<string, unknown>> }).docMcqAnswerKey as never, docMcqAnswers);
+        const baseAutoScore = calculateAutoScore(questions, answers);
+        const autoScore = questions.length > 0 ? baseAutoScore + docMcqEval.score : docMcqEval.score;
       const resolvedResponse =
         generalResponse ||
         (hasReplyFiles
@@ -515,7 +529,17 @@ export const LearnerLearningAreasView: React.FC = () => {
         ...(hasReplyFiles ? { attachments: replyFiles } : {}),
         ...(resolvedResponse ? { generalResponse: resolvedResponse } : {}),
         autoScore,
-        totalMarks,
+          totalMarks,
+          ...(docMcqAnswers.length > 0 ? { docMcqAnswers } : {}),
+          ...(docStructuredAnswers.length > 0 ? { docStructuredAnswers } : {}),
+          ...((assignment as unknown as { docMcqAnswerKey?: Array<Record<string, unknown>> }).docMcqAnswerKey && (assignment as unknown as { docMcqAnswerKey?: Array<Record<string, unknown>> }).docMcqAnswerKey.length > 0
+            ? {
+                docMcqAutoScore: docMcqEval.score,
+                docMcqTotal: docMcqEval.maxKeyedMarks,
+                docMcqCorrectCount: docMcqEval.correctCount,
+                docMcqUnkeyedCount: docMcqEval.unkeyedCount,
+              }
+            : {}),
         status: 'submitted',
         submittedAt: new Date().toISOString(),
       };
@@ -1013,7 +1037,185 @@ export const LearnerLearningAreasView: React.FC = () => {
                                             );
                                           })()}
                                         </div>
-                                        <div className="p-2 bg-amber-50/60 border border-amber-200 rounded-lg space-y-2">
+                                        <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-lg space-y-2.5">
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                      <div>
+                                        <div className="text-[11px] font-bold text-indigo-950">
+                                          Multiple Choice Picks (Auto-Marked)
+                                        </div>
+                                        <div className="text-[10px] text-indigo-800">
+                                          Add question number and tap A, B, C, or D for multiple-choice items in the paper.
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setDraftDocMcqRows((prev) => {
+                                            const existing = prev[assignment.id] || [];
+                                            return {
+                                              ...prev,
+                                              [assignment.id]: [
+                                                ...existing,
+                                                { questionNumber: String(existing.length + 1), selectedOption: "A" },
+                                              ],
+                                            };
+                                          })
+                                        }
+                                        className="px-2.5 py-1 text-[11px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-md cursor-pointer"
+                                      >
+                                        + Add MCQ
+                                      </button>
+                                    </div>
+                                    {(draftDocMcqRows[assignment.id] || []).length > 0 && (
+                                      <div className="space-y-1.5">
+                                        {(draftDocMcqRows[assignment.id] || []).map((row, idx) => (
+                                          <div key={idx} className="flex items-center gap-2 flex-wrap">
+                                            <input
+                                              type="text"
+                                              placeholder="Q#"
+                                              value={row.questionNumber}
+                                              onChange={(e) => {
+                                                const v = e.target.value;
+                                                setDraftDocMcqRows((prev) => ({
+                                                  ...prev,
+                                                  [assignment.id]: (prev[assignment.id] || []).map((item, i) =>
+                                                    i === idx ? { ...item, questionNumber: v } : item
+                                                  ),
+                                                }));
+                                              }}
+                                              className="w-16 px-2 py-1 text-xs bg-white border border-indigo-300 rounded"
+                                            />
+                                            <div className="flex items-center gap-1">
+                                              {(["A", "B", "C", "D"] as const).map((opt) => (
+                                                <button
+                                                  key={opt}
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setDraftDocMcqRows((prev) => ({
+                                                      ...prev,
+                                                      [assignment.id]: (prev[assignment.id] || []).map((item, i) =>
+                                                        i === idx ? { ...item, selectedOption: opt } : item
+                                                      ),
+                                                    }))
+                                                  }
+                                                  className={`px-2.5 py-1 rounded text-xs font-bold border cursor-pointer ${
+                                                    row.selectedOption === opt
+                                                      ? "bg-indigo-700 text-white border-indigo-700"
+                                                      : "bg-white text-indigo-950 border-indigo-300"
+                                                  }`}
+                                                >
+                                                  {opt}
+                                                </button>
+                                              ))}
+                                            </div>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setDraftDocMcqRows((prev) => ({
+                                                  ...prev,
+                                                  [assignment.id]: (prev[assignment.id] || []).filter((_, i) => i !== idx),
+                                                }))
+                                              }
+                                              className="px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 rounded cursor-pointer"
+                                            >
+                                              Remove
+                                            </button>
+                                          </div>
+                                        ))}
+                                        {(assignment as unknown as { docMcqAnswerKey?: Array<Record<string, unknown>> }).docMcqAnswerKey && (assignment as unknown as { docMcqAnswerKey?: Array<Record<string, unknown>> }).docMcqAnswerKey.length > 0 && (() => {
+                                          const preview = evaluateDocumentMcqAnswers((assignment as unknown as { docMcqAnswerKey?: Array<Record<string, unknown>> }).docMcqAnswerKey as never,
+                                            draftDocMcqRows[assignment.id]
+                                          );
+                                          return (
+                                            <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1">
+                                              Auto-Mark Preview: {preview.score} / {preview.maxKeyedMarks} keyed marks ({preview.correctCount} correct{preview.unkeyedCount > 0 ? `, ${preview.unkeyedCount} unkeyed` : ""})
+                                            </div>
+                                          );
+                                        })()}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                      <div>
+                                        <div className="text-[11px] font-bold text-slate-900">
+                                          Structured / Working Rows
+                                        </div>
+                                        <div className="text-[10px] text-slate-600">
+                                          Optional: list question numbers and typed working, or attach files/photos below.
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setDraftDocStructuredRows((prev) => {
+                                            const existing = prev[assignment.id] || [];
+                                            return {
+                                              ...prev,
+                                              [assignment.id]: [
+                                                ...existing,
+                                                { questionNumber: "", answer: "" },
+                                              ],
+                                            };
+                                          })
+                                        }
+                                        className="px-2.5 py-1 text-[11px] font-semibold text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 rounded-md cursor-pointer"
+                                      >
+                                        + Add Structured Row
+                                      </button>
+                                    </div>
+                                    {(draftDocStructuredRows[assignment.id] || []).map((row, idx) => (
+                                      <div key={idx} className="space-y-1.5 p-2 bg-white border border-slate-200 rounded-md">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <input
+                                            type="text"
+                                            placeholder="Q# (e.g. 16, 17(a))"
+                                            value={row.questionNumber}
+                                            onChange={(e) => {
+                                              const v = e.target.value;
+                                              setDraftDocStructuredRows((prev) => ({
+                                                ...prev,
+                                                [assignment.id]: (prev[assignment.id] || []).map((item, i) =>
+                                                  i === idx ? { ...item, questionNumber: v } : item
+                                                ),
+                                              }));
+                                            }}
+                                            className="w-36 px-2 py-1 text-xs border border-slate-300 rounded"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setDraftDocStructuredRows((prev) => ({
+                                                ...prev,
+                                                [assignment.id]: (prev[assignment.id] || []).filter((_, i) => i !== idx),
+                                              }))
+                                            }
+                                            className="text-[11px] font-semibold text-rose-700 hover:underline cursor-pointer"
+                                          >
+                                            Remove
+                                          </button>
+                                        </div>
+                                        <textarea
+                                          rows={2}
+                                          placeholder="Write working or final answer..."
+                                          value={row.answer}
+                                          onChange={(e) => {
+                                            const v = e.target.value;
+                                            setDraftDocStructuredRows((prev) => ({
+                                              ...prev,
+                                              [assignment.id]: (prev[assignment.id] || []).map((item, i) =>
+                                                i === idx ? { ...item, answer: v } : item
+                                              ),
+                                            }));
+                                          }}
+                                          className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  <div className="p-2 bg-amber-50/60 border border-amber-200 rounded-lg space-y-2">
                                             <div className="flex flex-wrap items-center justify-between gap-2">
                                               <span className="text-[11px] font-semibold text-amber-950">
                                                 Worked on paper instead? Upload a photo of your written work for Q{idx + 1}:
@@ -1252,7 +1454,7 @@ export const LearnerLearningAreasView: React.FC = () => {
                             <>
                                 <button
                                   type="button"
-                                  onClick={() => openPrintSheet({ mode: 'marked', assignment, submission: resolvedSub })}
+                                  onClick={() => openPrintSheet({ mode: 'marked', assignment, submission })}
                                   className="px-2.5 py-1 text-[11px] font-semibold text-emerald-800 bg-white hover:bg-emerald-50 border border-emerald-300 rounded-md cursor-pointer"
                                 >
                                   Print Marked Script
@@ -1342,11 +1544,11 @@ export const LearnerLearningAreasView: React.FC = () => {
                                         />
                                         {anns.map((pin, pIdx) => {
                                           const p = pin as { stamp?: string; x?: number; y?: number };
-                                          if (!p?.stamp || typeof p.x !== 'number' || typeof p.y !== 'number') return null;
+                                          if (!p?.stamp || typeof (p as unknown as { x?: number }).x !== 'number' || typeof (p as unknown as { y?: number }).y !== 'number') return null;
                                           return (
                                             <span
                                               key={`lpin-${q.id}-${pIdx}`}
-                                              style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                                              style={{ left: `${(p as unknown as { x?: number }).x}%`, top: `${(p as unknown as { y?: number }).y}%` }}
                                               className="-translate-x-1/2 -translate-y-1/2 absolute inline-flex items-center px-1.5 py-0.5 rounded font-sans text-xs font-black text-red-600 bg-red-50/95 border border-red-400 shadow-xs pointer-events-none"
                                             >
                                               {p.stamp}
@@ -1376,11 +1578,11 @@ export const LearnerLearningAreasView: React.FC = () => {
                                       {ans}
                                       {anns.map((pin, pIdx) => {
                                         const p = pin as { stamp?: string; x?: number; y?: number };
-                                        if (!p?.stamp || typeof p.x !== 'number' || typeof p.y !== 'number') return null;
+                                        if (!p?.stamp || typeof (p as unknown as { x?: number }).x !== 'number' || typeof (p as unknown as { y?: number }).y !== 'number') return null;
                                         return (
                                           <span
                                             key={`tpin-${q.id}-${pIdx}`}
-                                            style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                                            style={{ left: `${(p as unknown as { x?: number }).x}%`, top: `${(p as unknown as { y?: number }).y}%` }}
                                             className="-translate-x-1/2 -translate-y-1/2 absolute inline-flex items-center px-1.5 py-0.5 rounded font-sans text-xs font-black text-red-600 bg-red-50/95 border border-red-400 shadow-xs pointer-events-none"
                                           >
                                             {p.stamp}
@@ -1553,12 +1755,12 @@ export const LearnerLearningAreasView: React.FC = () => {
                 const sketchUrl = printableSheet.submission?.sketchAttachments?.[q.id] || '';
                 const stepAnns = printableSheet.submission?.stepAnnotations?.[q.id] || [];
                 const coordPins = stepAnns.filter(
-                  (p): p is { stamp: string; x: number; y: number } =>
+                  (p: Record<string, unknown>): p is { stamp: string; x: number; y: number } =>
                     Boolean(p?.stamp) && typeof p?.x === 'number' && typeof p?.y === 'number'
                 );
                 const legacyStamps = stepAnns
                   .map((s) => s?.stamp)
-                  .filter((s): s is string => Boolean(s));
+                  .map((s) => String(s)).filter(Boolean);
                 const answerLines = (subAns || printableSheet.submission?.generalResponse || '')
                   .split(/\r?\n/)
                   .filter((l) => l.trim().length > 0);
@@ -1622,7 +1824,7 @@ export const LearnerLearningAreasView: React.FC = () => {
                               {coordPins.map((p, pIdx) => (
                                 <span
                                   key={`psketch-${q.id}-${pIdx}`}
-                                  style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                                  style={{ left: `${(p as unknown as { x?: number }).x}%`, top: `${(p as unknown as { y?: number }).y}%` }}
                                   className="-translate-x-1/2 -translate-y-1/2 absolute inline-flex items-center px-1.5 py-0.5 rounded font-sans text-xs font-black text-red-600 bg-red-50/95 border border-red-400"
                                 >
                                   {p.stamp}
@@ -1638,7 +1840,7 @@ export const LearnerLearningAreasView: React.FC = () => {
                             {!sketchUrl && coordPins.map((p, pIdx) => (
                               <span
                                 key={`ptext-${q.id}-${pIdx}`}
-                                style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                                style={{ left: `${(p as unknown as { x?: number }).x}%`, top: `${(p as unknown as { y?: number }).y}%` }}
                                 className="-translate-x-1/2 -translate-y-1/2 absolute inline-flex items-center px-1.5 py-0.5 rounded font-sans text-xs font-black text-red-600 bg-red-50/95 border border-red-400"
                               >
                                 {p.stamp}

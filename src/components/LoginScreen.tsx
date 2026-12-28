@@ -220,7 +220,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
     if (!matchedTeacher) {
       try {
-        const fsTeachersRes = await fetchCollectionSafe('teachers');
+        const fsTeachersRes = await fetchCollectionSafe('teachers', { limitCount: 150 });
         if (fsTeachersRes?.ok && Array.isArray(fsTeachersRes.items)) {
           matchedTeacher = findTeacherMatch(fsTeachersRes.items);
         }

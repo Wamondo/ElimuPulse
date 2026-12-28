@@ -59,7 +59,7 @@ const resolveEntryDesignation = (data: any): StaffDesignation => {
 };
 
 export const StaffApprovalsModal: React.FC<StaffApprovalsModalProps> = ({ isOpen, onClose }) => {
-  const { currentUser, isOwner, schoolProfile, schools = [], teachers = [], grades = [], addTeacher, updateTeacher, updateGrade } = useApp();
+  const { currentUser, isOwner, schoolProfile, registeredSchools: schools = [], teachers = [], grades = [], addTeacher, updateTeacher, updateGrade } = useApp();
   const [staffList, setStaffList] = useState<StaffUserEntry[]>([]);
   const [selectedDesignations, setSelectedDesignations] = useState<Record<string, StaffDesignation>>({});
   const [selectedWings, setSelectedWings] = useState<Record<string, SchoolWing>>({});

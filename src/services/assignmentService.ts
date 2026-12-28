@@ -61,6 +61,88 @@ export interface SubmissionFileAttachment {
   dataUrl: string;
 }
 
+export interface DocumentMcqKeyItem {
+  questionNumber: string;
+  correctOption: "A" | "B" | "C" | "D";
+  marks?: number;
+}
+
+export interface DocumentMcqResponse {
+  questionNumber: string;
+  selectedOption: "A" | "B" | "C" | "D";
+}
+
+export interface DocumentStructuredResponse {
+  questionNumber: string;
+  answer: string;
+}
+
+export interface DocumentMcqEvaluation {
+  score: number;
+  maxKeyedMarks: number;
+  correctCount: number;
+  gradedCount: number;
+  unkeyedCount: number;
+  details: Array<{
+    questionNumber: string;
+    selectedOption: "A" | "B" | "C" | "D";
+    correctOption?: "A" | "B" | "C" | "D";
+    marks: number;
+    status: "correct" | "wrong" | "unkeyed";
+  }>;
+}
+
+export function evaluateDocumentMcqAnswers(
+  answerKey: DocumentMcqKeyItem[] | undefined,
+  responses: DocumentMcqResponse[] | undefined
+): DocumentMcqEvaluation {
+  const keyMap = new Map<string, { option: string; marks: number }>();
+  (answerKey || []).forEach((k) => {
+    const num = String(k.questionNumber || "").trim().toLowerCase();
+    const opt = String(k.correctOption || "").trim().toUpperCase();
+    if (num && opt) {
+      keyMap.set(num, { option: opt, marks: Number(k.marks) > 0 ? Number(k.marks) : 1 });
+    }
+  });
+
+  let score = 0;
+  let correctCount = 0;
+  let gradedCount = 0;
+  let unkeyedCount = 0;
+  const details: DocumentMcqEvaluation["details"] = [];
+
+  (responses || []).forEach((r) => {
+    const numRaw = String(r.questionNumber || "").trim();
+    const numKey = numRaw.toLowerCase();
+    const opt = String(r.selectedOption || "").trim().toUpperCase() as "A" | "B" | "C" | "D";
+    if (!numKey || !opt) return;
+    const keyEntry = keyMap.get(numKey);
+    if (!keyEntry) {
+      unkeyedCount += 1;
+      details.push({ questionNumber: numRaw, selectedOption: opt, marks: 0, status: "unkeyed" });
+      return;
+    }
+    gradedCount += 1;
+    const isCorrect = keyEntry.option === opt;
+    if (isCorrect) {
+      correctCount += 1;
+      score += keyEntry.marks;
+    }
+    details.push({
+      questionNumber: numRaw,
+      selectedOption: opt,
+      correctOption: keyEntry.option as "A" | "B" | "C" | "D",
+      marks: keyEntry.marks,
+      status: isCorrect ? "correct" : "wrong",
+    });
+  });
+
+  let maxKeyedMarks = 0;
+  keyMap.forEach((v) => { maxKeyedMarks += v.marks; });
+
+  return { score, maxKeyedMarks, correctCount, gradedCount, unkeyedCount, details };
+}
+
 export interface LearnerAssignmentSubmission {
   learnerId: string;
   learnerName: string;

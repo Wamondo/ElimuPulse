@@ -1,3 +1,4 @@
+import type { SchoolProfile } from "../types";
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { ScoreCard, SubjectScore, LearnerRecord, AssessmentRecord, SubjectMarksSubmission } from '../types';
@@ -571,8 +572,8 @@ export const GradeBroadsheetView: React.FC<GradeBroadsheetViewProps> = ({
     });
 
     exportGradeBroadsheetPdf(
-      schoolProfile || {
-        id: 'school_config',
+      schoolProfile || ({
+id: 'school_config',
         name: 'Comprehensive School',
         registrationNumber: 'MOE-2026-COMP',
         phone: '+254 716 235 185',
@@ -587,7 +588,7 @@ export const GradeBroadsheetView: React.FC<GradeBroadsheetViewProps> = ({
         mpesaPaybillNumber: '522522',
         mpesaAccountNumber: 'FEES',
         bankAccountDetails: 'KCB Bank',
-      },
+      } as unknown as SchoolProfile),
       selectedGrade,
       selectedTerm,
       subjectList,

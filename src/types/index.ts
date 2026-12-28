@@ -1,6 +1,6 @@
-export type UserRole = 'admin' | 'teacher' | 'bursar' | 'parent';
+export type UserRole = 'admin' | 'teacher' | 'bursar' | 'parent' | 'learner' | 'owner' | 'student' | 'superadmin';
 
-export type TeacherType = 'class_teacher' | 'subject_teacher';
+export type TeacherType = 'class_teacher' | 'subject_teacher' | 'guidance_counseling' | 'hoi' | 'deputy_hoi' | 'exam_council' | 'senior_teacher';
 
 export type OwnerDesignation =
   | 'owner'
@@ -32,6 +32,11 @@ export interface UserSession {
   teacherGrade?: string; // If class teacher, assigned represented grade (e.g. 'Grade 7A')
   registeredSubjects?: string[]; // Registered subjects taught by this teacher
   schoolId?: string; // Associated institution/school ID
+  department?: string;
+  wing?: string;
+  schoolName?: string;
+  designation?: string;
+  teacherId?: string;
 }
 
 export interface TeacherRecord {
@@ -47,6 +52,11 @@ export interface TeacherRecord {
   department: string;
   wing?: 'Primary' | 'Junior' | 'Both';
   schoolId?: string;
+  subject?: string;
+  role?: string;
+  tscNumber?: string;
+  nationalId?: string;
+  title?: string;
 }
 
 export interface ParentRecord {
@@ -62,6 +72,7 @@ export interface ParentRecord {
   preferredChannel: 'sms' | 'email' | 'call';
   encryptedPayload?: string; // AES-GCM ciphertext representation
   schoolId?: string;
+  name?: string;
 }
 
 export interface LearnerRecord {
@@ -79,6 +90,8 @@ export interface LearnerRecord {
   photoPlaceholderColor: string;
   previousTermAverageScore?: number; // Previous term baseline % for calculating academic improvement
   schoolId?: string;
+  learningAreas?: string[];
+  name?: string;
 }
 
 export interface FeePayment {
@@ -111,6 +124,8 @@ export interface FeeStructure {
   dueDate: string;
   status: 'paid' | 'partial' | 'pending' | 'overdue';
   schoolId?: string;
+  totalBilled?: number;
+  totalPaid?: number;
 }
 
 export interface PaymentReminder {
@@ -333,19 +348,26 @@ export interface SchoolProfile {
   approvedByOwner?: boolean; // Explicitly approved by the App Owner
   approvedByOwnerPhone?: string; // App Owner phone (0716235185)
   approvedAt?: string; // Timestamp when approved by owner
+  knecCode?: string;
+  registrationCode?: string;
+  mpesaPaybillNumber?: string;
+  mpesaAccountNumber?: string;
+  bankAccountDetails?: string;
 }
 
 export interface GradeLevel {
   id: string;
   name: string; // e.g., 'Grade 1', 'Grade 7A', 'Grade 8B'
-  level: number; // 1 to 9
-  tier: 'Lower Primary' | 'Upper Primary' | 'Junior School';
+  level: number; // -1 (PP1), 0 (PP2), 1 to 9
+  tier: 'Pre-Primary' | 'Lower Primary' | 'Upper Primary' | 'Junior School';
   wing?: 'Primary' | 'Junior'; // Primary School (Grades 1-6) or Junior School (Grades 7-9)
   stream?: string; // e.g., 'A', 'B', 'East', 'West'
   classTeacherId?: string; // Associated TeacherRecord ID
   roomNumber?: string;
   capacity?: number;
   schoolId?: string;
+  classTeacherName?: string;
+  classTeacher?: string;
 }
 
 export interface SubjectDefinition {
@@ -357,6 +379,7 @@ export interface SubjectDefinition {
   assignedTeacherId?: string;
   description?: string;
   schoolId?: string;
+  gradeLevel?: string;
 }
 
 export interface AdminAccount {

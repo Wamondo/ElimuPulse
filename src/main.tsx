@@ -17,21 +17,29 @@ import './index.css';
 
 class RootErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean; errorDetail: string }
+  { hasError: boolean; errorDetail: string; stackDetail: string }
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, errorDetail: '' };
+    this.state = { hasError: false, errorDetail: '', stackDetail: '' };
   }
   static getDerivedStateFromError(error: unknown) {
     const detail =
       error instanceof Error
         ? `${error.name}: ${error.message}`
         : String(error || 'Unknown render error');
-    return { hasError: true, errorDetail: detail };
+    const stack = error instanceof Error && error.stack ? error.stack : '';
+    return { hasError: true, errorDetail: detail, stackDetail: stack };
   }
-  componentDidCatch(error: unknown) {
-    console.error('RootErrorBoundary caught:', error);
+  componentDidCatch(error: unknown, info: React.ErrorInfo) {
+    console.error('RootErrorBoundary caught:', error, info?.componentStack);
+    if (info?.componentStack) {
+      this.setState((prev) => ({
+        stackDetail: [prev.stackDetail, info.componentStack.trim()]
+          .filter(Boolean)
+          .join('\n\nComponent Stack:\n'),
+      }));
+    }
   }
   render() {
     if (this.state.hasError) {
@@ -43,9 +51,19 @@ class RootErrorBoundary extends React.Component<
               Local browser state was cleared or interrupted. Reload to restore your workspace.
             </p>
             {this.state.errorDetail && (
-              <pre className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5 mb-4 text-left whitespace-pre-wrap break-words">
+              <pre className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5 mb-3 text-left whitespace-pre-wrap break-words">
                 {this.state.errorDetail}
               </pre>
+            )}
+            {this.state.stackDetail && (
+              <details className="mb-4 text-left">
+                <summary className="text-[11px] font-medium text-slate-600 cursor-pointer">
+                  Show stack trace
+                </summary>
+                <pre className="mt-1.5 max-h-40 overflow-auto text-[10px] text-slate-700 bg-slate-100 border border-slate-200 rounded-lg p-2 whitespace-pre-wrap break-words">
+                  {this.state.stackDetail}
+                </pre>
+              </details>
             )}
             <div className="flex items-center justify-center gap-2">
               <button

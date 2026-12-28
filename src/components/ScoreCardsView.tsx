@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { useApp } from '../context/AppContext';
 import { ScoreCard, SubjectScore, AssessmentRecord } from '../types';
 import {
@@ -14,7 +14,9 @@ import {
   resolveWingSeal,
   KNEC_SEAL_URL,
 } from '../utils/schoolResolvers';
-import { GradeBroadsheetView } from './GradeBroadsheetView';
+const GradeBroadsheetView = lazy(() =>
+  import('./GradeBroadsheetView').then((m) => ({ default: m.GradeBroadsheetView }))
+);
 import { SubjectScoresheetView } from './SubjectScoresheetView';
 import {
   GraduationCap,
@@ -830,12 +832,14 @@ export const ScoreCardsView: React.FC<ScoreCardsViewProps> = ({ initialLearnerId
 
       )}
       {viewMode === 'broadsheet' && canAccessBroadsheet && (
-        <GradeBroadsheetView
-          onViewLearnerReportCard={(learnerId) => {
-            setSelectedLearnerId(learnerId);
-            setViewMode('report_card');
-          }}
-        />
+        <Suspense fallback={<div className="p-6 text-sm text-slate-600">Loading Broadsheet...</div>}>
+          <GradeBroadsheetView
+            onViewLearnerReportCard={(learnerId) => {
+              setSelectedLearnerId(learnerId);
+              setViewMode('report_card');
+            }}
+          />
+        </Suspense>
       )}
 
       {viewMode === 'subject_scoresheet' && currentUser?.role !== 'parent' && (

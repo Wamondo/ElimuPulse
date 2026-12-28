@@ -1,6 +1,8 @@
+import { rtdb } from "./services/firebase";
+import { get, ref } from "firebase/database";
 import {
   StaffApprovalsModal } from './components/StaffApprovalsModal';
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { AppProvider,
   useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
@@ -10,11 +12,15 @@ import { TuitionFeesView } from './components/TuitionFeesView';
 import { AutomatedRemindersView } from './components/AutomatedRemindersView';
 import { ScoreCardsView } from './components/ScoreCardsView';
 import { AttendanceRegisterView } from './components/AttendanceRegisterView';
-import { MonthlyReportsView } from './components/MonthlyReportsView';
+const MonthlyReportsView = lazy(() =>
+  import('./components/MonthlyReportsView').then((m) => ({ default: m.MonthlyReportsView }))
+);
 import { CounselingLogView } from './components/CounselingLogView';
 import { CurriculumAndExamsView } from './components/CurriculumAndExamsView';
 import { MasterTimetableView } from './components/MasterTimetableView';
-import { SchoolAcademicSetupView } from './components/SchoolAcademicSetupView';
+const SchoolAcademicSetupView = lazy(() =>
+  import('./components/SchoolAcademicSetupView').then((m) => ({ default: m.SchoolAcademicSetupView }))
+);
 import { RecordPaymentModal } from './components/RecordPaymentModal';
 import { EnrollLearnerModal } from './components/EnrollLearnerModal';
 import { SecurityModal,
@@ -200,7 +206,7 @@ const MainLayout: React.FC = () => {
       />
 
       {/* Registry Backup & Restore Bar */}
-      {currentUser?.role !== 'teacher' && (
+      {(currentUser?.isOwner || currentUser?.role === 'owner' || currentUser?.role === 'admin') && (
         <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs">
             <div className="flex items-center gap-2 text-slate-700 font-medium">
@@ -500,7 +506,11 @@ const MainLayout: React.FC = () => {
               />
             )}
 
-            {activeTab === 'school' && <SchoolAcademicSetupView />}
+            {activeTab === 'school' && (
+              <Suspense fallback={<div className="p-6 text-sm text-slate-600">Loading School Setup...</div>}>
+                <SchoolAcademicSetupView />
+              </Suspense>
+            )}
 
             {activeTab === 'learners' && (
               <LearnersAndParentsView
@@ -545,7 +555,11 @@ const MainLayout: React.FC = () => {
               />
             )}
 
-            {activeTab === 'reports' && <MonthlyReportsView />}
+            {activeTab === 'reports' && (
+              <Suspense fallback={<div className="p-6 text-sm text-slate-600">Loading Reports...</div>}>
+                <MonthlyReportsView />
+              </Suspense>
+            )}
 
             {activeTab === 'counseling' && <CounselingLogView />}
             {activeTab === 'curriculum' && <CurriculumAndExamsView />}
