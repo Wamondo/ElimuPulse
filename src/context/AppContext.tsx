@@ -937,7 +937,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           grades,
         };
         const serialized = JSON.stringify(snapshot);
-        localStorage.setItem('academias_safe_registry_backup_v1', serialized);
+        localStorage.removeItem('academias_safe_registry_backup_v1');
 
         const cleanSnapshot = JSON.parse(serialized);
         const schoolKey = currentSchoolId || 'sch-001';
@@ -2153,7 +2153,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
   };
 
+  const clearSensitiveAppStorage = () => {
+  try {
+    const exactKeys = [
+      "academias_safe_registry_backup_v1",
+      "elimupulse_guidance_cases",
+      "elimupulse_staff_session",
+      "academias_secure_v1_teachers",
+      "elimupulse_teachers",
+      "teachers",
+    ];
+    exactKeys.forEach((k) => localStorage.removeItem(k));
+    const sensitiveSuffixes = ["user", "parents", "learners", "fee_payments", "reminders", "score_cards", "attendance"];
+    Object.keys(localStorage).forEach((k) => {
+      if (sensitiveSuffixes.some((suffix) => k.endsWith("_" + suffix) || k.endsWith(suffix))) {
+        localStorage.removeItem(k);
+      }
+    });
+  } catch { /* ignore */ }
+};
+
   const logout = () => {
+    clearSensitiveAppStorage();
     clearAllTrialAndStaleSessions();
     localStorage.removeItem('elimupulse_staff_session');
     firebaseSignOut(auth).catch(() => {});

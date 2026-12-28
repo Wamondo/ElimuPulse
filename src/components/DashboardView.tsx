@@ -9,12 +9,8 @@ import { SchoolNoticesCard } from './SchoolNoticesCard';
     notes: string;
     date: string;
   }>>(() => {
-    try {
-      const raw = localStorage.getItem("elimupulse_guidance_cases");
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
+    localStorage.removeItem("elimupulse_guidance_cases");
+    return [];
   });
   const [gcLearner, setGcLearner] = useState("");
   const [gcGrade, setGcGrade] = useState("Grade 7");
@@ -549,7 +545,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ...guidanceCases,
               ];
               setGuidanceCases(next);
-              localStorage.setItem('elimupulse_guidance_cases', JSON.stringify(next));
               setGcLearner('');
               setGcNotes('');
             }}

@@ -129,10 +129,7 @@ const MainLayout: React.FC = () => {
         snap = await get(ref(rtdb, 'schools/sch-001/backups/latestSnapshot'));
       }
       let data = snap.exists() ? snap.val() : null;
-      if (!data) {
-        const localRaw = localStorage.getItem('academias_safe_registry_backup_v1');
-        if (localRaw) data = JSON.parse(localRaw);
-      }
+      localStorage.removeItem('academias_safe_registry_backup_v1');
       if (!data) {
         setBackupNotice('No saved snapshot found yet in RTDB or local backup.');
         return;

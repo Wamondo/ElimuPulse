@@ -184,18 +184,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       });
 
     let candidateTeachers: any[] = Array.isArray(teachers) ? [...teachers] : [];
-    try {
-      const raw =
-        localStorage.getItem('academias_secure_v1_teachers') ||
-        localStorage.getItem('elimupulse_teachers') ||
-        localStorage.getItem('teachers');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          candidateTeachers = [...candidateTeachers, ...parsed];
-        }
-      }
-    } catch { /* ignore */ }
+    ['academias_secure_v1_teachers', 'elimupulse_teachers', 'teachers'].forEach((k) => localStorage.removeItem(k));
 
     let matchedTeacher = findTeacherMatch(candidateTeachers);
 
@@ -228,14 +217,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
 
     if (matchedTeacher) {
-      try {
-        const existingRaw = localStorage.getItem('academias_secure_v1_teachers');
-        const existingList = existingRaw ? JSON.parse(existingRaw) : [];
-        const byId = new Map((Array.isArray(existingList) ? existingList : []).map((t: any) => [t.id, t]));
-        if (matchedTeacher.id) byId.set(matchedTeacher.id, matchedTeacher);
-        localStorage.setItem('academias_secure_v1_teachers', JSON.stringify(Array.from(byId.values())));
-      } catch { /* ignore */ }
-      localStorage.setItem(
+            localStorage.setItem(
         'elimupulse_staff_session',
         JSON.stringify({
           uid: matchedTeacher.id || `teacher-${cleanPhone || cleanEmail}`,
@@ -392,7 +374,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   const handleSignOut = async () => {
-    localStorage.removeItem('elimupulse_staff_session');
+    ['elimupulse_staff_session', 'academias_secure_v1_teachers', 'elimupulse_teachers', 'teachers', 'academias_safe_registry_backup_v1', 'elimupulse_guidance_cases'].forEach((k) => localStorage.removeItem(k));
     await signOut(auth);
     setPendingUser(null);
     setPendingProfile(null);
