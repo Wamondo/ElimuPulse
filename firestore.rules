@@ -10,77 +10,111 @@ service cloud.firestore {
       return docId is string && docId.size() > 0 && docId.size() <= 128;
     }
 
-    // Required before Firebase Auth completes for phone/ID teacher & school lookup
-    match /teachers/{teacherId} {
-      allow read: if true;
-      allow write: if isSignedIn() && hasValidId(teacherId);
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isApproved() {
+      return isSignedIn() && userDoc().data.approved == true;
+    }
+
+    function isAdmin() {
+      return isApproved() && userDoc().data.role in ['owner', 'admin', 'hoi'];
+    }
+
+    function isStaff() {
+      return isApproved() && userDoc().data.role in ['owner', 'admin', 'hoi', 'teacher', 'guidance_counseling', 'senior_teacher'];
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == uid && request.resource.data.approved == false;
+      allow update: if isAdmin() || (isSignedIn() && request.auth.uid == uid && request.resource.data.role == resource.data.role && request.resource.data.approved == resource.data.approved);
+      allow delete: if isAdmin();
     }
 
     match /schools/{schoolId} {
-      allow read: if true;
-      allow write: if isSignedIn() && hasValidId(schoolId);
+      allow read: if isSignedIn() && hasValidId(schoolId);
+      allow write: if isAdmin() && hasValidId(schoolId);
     }
 
-    // Protected school records: authenticated users only
-    match /learners/{learnerId} {
-      allow read, write: if isSignedIn() && hasValidId(learnerId);
-    }
-
-    match /parents/{parentId} {
-      allow read, write: if isSignedIn() && hasValidId(parentId);
-    }
-
-    match /feeStructures/{structureId} {
-      allow read, write: if isSignedIn() && hasValidId(structureId);
-    }
-
-    match /feePayments/{paymentId} {
-      allow read, write: if isSignedIn() && hasValidId(paymentId);
-    }
-
-    match /paymentReminders/{reminderId} {
-      allow read, write: if isSignedIn() && hasValidId(reminderId);
-    }
-
-    match /scoreCards/{cardId} {
-      allow read, write: if isSignedIn() && hasValidId(cardId);
-    }
-
-    match /attendance/{attendanceId} {
-      allow read, write: if isSignedIn() && hasValidId(attendanceId);
-    }
-
-    match /auditLogs/{logId} {
-      allow read, write: if isSignedIn() && hasValidId(logId);
-    }
-
-    match /settings/{configId} {
-      allow read, write: if isSignedIn() && hasValidId(configId);
-    }
-
-    match /grades/{gradeId} {
-      allow read, write: if isSignedIn() && hasValidId(gradeId);
-    }
-
-    match /subjects/{subjectId} {
-      allow read, write: if isSignedIn() && hasValidId(subjectId);
+    match /teachers/{teacherId} {
+      allow read: if isSignedIn() && hasValidId(teacherId);
+      allow write: if isAdmin() && hasValidId(teacherId);
     }
 
     match /admins/{adminId} {
-      allow read, write: if isSignedIn() && hasValidId(adminId);
+      allow read, write: if isAdmin() && hasValidId(adminId);
+    }
+
+    match /learners/{learnerId} {
+      allow read: if isSignedIn() && hasValidId(learnerId);
+      allow write: if isStaff() && hasValidId(learnerId);
+    }
+
+    match /parents/{parentId} {
+      allow read: if isStaff() || (isSignedIn() && request.auth.uid == parentId);
+      allow write: if isStaff() && hasValidId(parentId);
+    }
+
+    match /grades/{gradeId} {
+      allow read: if isSignedIn() && hasValidId(gradeId);
+      allow write: if isAdmin() && hasValidId(gradeId);
+    }
+
+    match /subjects/{subjectId} {
+      allow read: if isSignedIn() && hasValidId(subjectId);
+      allow write: if isAdmin() && hasValidId(subjectId);
+    }
+
+    match /scoreCards/{cardId} {
+      allow read: if isSignedIn() && hasValidId(cardId);
+      allow write: if isStaff() && hasValidId(cardId);
     }
 
     match /assessments/{assessmentId} {
-      allow read, write: if isSignedIn() && hasValidId(assessmentId);
+      allow read: if isSignedIn() && hasValidId(assessmentId);
+      allow write: if isStaff() && hasValidId(assessmentId);
     }
 
     match /subjectSubmissions/{submissionId} {
       allow read, write: if isSignedIn() && hasValidId(submissionId);
     }
 
+    match /attendance/{attendanceId} {
+      allow read: if isSignedIn() && hasValidId(attendanceId);
+      allow write: if isStaff() && hasValidId(attendanceId);
+    }
+
+    match /feeStructures/{structureId} {
+      allow read: if isSignedIn() && hasValidId(structureId);
+      allow write: if isAdmin() && hasValidId(structureId);
+    }
+
+    match /feePayments/{paymentId} {
+      allow read: if isStaff() && hasValidId(paymentId);
+      allow write: if isAdmin() && hasValidId(paymentId);
+    }
+
+    match /paymentReminders/{reminderId} {
+      allow read: if isStaff() && hasValidId(reminderId);
+      allow write: if isAdmin() && hasValidId(reminderId);
+    }
+
+    match /settings/{configId} {
+      allow read: if isSignedIn() && hasValidId(configId);
+      allow write: if isAdmin() && hasValidId(configId);
+    }
+
     match /schoolNotices/{noticeId} {
       allow read: if isSignedIn() && hasValidId(noticeId);
-      allow write: if isSignedIn() && hasValidId(noticeId);
+      allow write: if isStaff() && hasValidId(noticeId);
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin() && hasValidId(logId);
+      allow create: if isSignedIn() && hasValidId(logId);
+      allow update, delete: if false;
     }
   }
 }
